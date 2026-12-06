@@ -197,7 +197,7 @@ fn app() -> App<State> {
     // Startup IO belongs in on_ready, which headless snapshots skip. This keeps
     // fixture scenes from ever touching the real vault or its local key store.
     let handle = app.handle();
-    let app = app.on_ready(move |window| {
+    app.on_ready(move |window| {
         // Windows Hello needs the app window as the prompt's owner; without it the system
         // sheet can open behind the app, which reads as "frozen". Other targets ignore it.
         let parent = crate::gate::parent_handle(window);
@@ -217,8 +217,7 @@ fn app() -> App<State> {
         // Rune's first frame is on screen; reveal it.
         #[cfg(target_os = "ios")]
         crate::ios_host::hide_splash();
-    });
-    app
+    })
 }
 
 // Android exports `JNI_OnLoad` from `android_jni` (it remembers the VM for the Keystore and

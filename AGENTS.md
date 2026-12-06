@@ -44,6 +44,7 @@ src/android_jni.rs  audited `unsafe`: JNI_OnLoad -> VM/Application -> ndk-contex
 src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthentication)
 src/camera.rs      camera capture; iOS AVFoundation bridge (audited `unsafe`, objc2)
 android/       AndroidManifest.xml for the cdylib build
+scripts/       CI-only tools: package_release.py turns artifacts into release assets
 脚本工具/       launchers, build/install and reset scripts (.sh / .command);
                安卓-启动.sh builds + installs the APK (no Gradle)
 ```

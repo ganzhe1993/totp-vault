@@ -27,9 +27,15 @@ cargo run -- --snap out.png --scene codes --settle --scale 2
 - macOS：`./脚本工具/编译为苹果电脑版本.command --install` 生成带 `.icns` 的 `TOTP Vault.app` 并装到 `~/Applications`。
 - macOS 一键安装：`./脚本工具/安装到苹果电脑.command` 构建后把产物移入 `~/Applications`，只保留这一份（不在 `dist/` 留下第二个 `.app`）；`--open` 安装后打开，`--debug`/`--check` 可用。
 - Windows：`./脚本工具/编译为视窗版本.sh` 在 Git Bash / MSYS2 里构建 release，产出 `dist/Windows/totp-vault.exe` 并直接打开。默认是快速构建（关闭 LTO）；源码没变时直接复用上次的 exe、不再调用 cargo（`--rebuild` 强制重编）；发版加 `--ship` 用完整 LTO 换最小体积；另有 `--debug` / `--check` / `--no-open` / `--no-zip` 可用；`build.rs` 把 `assets/icons/totp-vault.ico` 嵌进 exe，资源管理器、任务栏与窗口都显示该图标。
-- Android：`./脚本工具/安卓-启动.sh`；APK 内打包 adaptive icon 与旧版 mipmap。
-- iOS（macOS + Xcode）：`./脚本工具/编译为苹果手机版本.command` 构建、签名并安装到已配对的 iPhone，`--build-only` 只产出 `dist/ios/TOTP Vault.app`；`./脚本工具/编译为苹果手机版本.command --simulator` 构建并装进模拟器（默认已启动的那台，没有就启动第一个可用 iPhone），`--simulator --build-only` 产出 `dist/ios-sim/TOTP Vault.app`，`--debug` 用 debug profile 快速迭代。设备构建需要 Xcode、`rustup target add aarch64-apple-ios`、开发证书与 provisioning profile；模拟器只需 `rustup target add aarch64-apple-ios-sim`。
+- Android：`./脚本工具/安卓-启动.sh`（默认 x86_64 模拟器，安装并启动）；`--abi arm64-v8a --release --build-only` 产出真机 APK 到 `target/android/totp-vault/arm64-v8a/`，APK 内打包 adaptive icon 与旧版 mipmap。签名默认用一次性的调试密钥（只能全新安装）；要能覆盖升级，把 `ANDROID_KEYSTORE` 指向固定的 keystore，并按需设置 `ANDROID_KEYSTORE_PASS` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASS`。
+- iOS（macOS + Xcode）：`./脚本工具/编译为苹果手机版本.command` 构建、签名并安装到已配对的 iPhone，`--build-only` 只产出 `dist/ios/TOTP Vault.app`；`--unsigned --build-only` 跳过签名（CI 产物，安装前需重签）；`./脚本工具/编译为苹果手机版本.command --simulator` 构建并装进模拟器（默认已启动的那台，没有就启动第一个可用 iPhone），`--simulator --build-only` 产出 `dist/ios-sim/TOTP Vault.app`，`--debug` 用 debug profile 快速迭代。设备构建需要 Xcode、`rustup target add aarch64-apple-ios`、开发证书与 provisioning profile；模拟器只需 `rustup target add aarch64-apple-ios-sim`。
 - iPhone 一键安装：`./脚本工具/安装到苹果手机.command` 只选已配对的真机，构建、签名后按 bundle id 原地覆盖安装并尝试启动（不卸载，密码库数据保留，设备上不会出现第二份）；`--device <UDID>` 指定设备，`--debug`/`--check` 可用。
+
+### GitHub Actions
+
+`.github/workflows/build.yml` 每次推送与 PR 都会跑：桌面三平台（Linux / Windows / macOS）的格式化、测试、clippy 与 release 构建；安卓 arm64 APK（`脚本工具/安卓-启动.sh --release`）；iOS 真机 `.app`（`--unsigned`，额外跑一遍带 actool 图标与 Info.plist 的打包流程）。供应链作业跑 `cargo audit`、`cargo deny`（策略见 `deny.toml`：许可证白名单、只允许 crates.io 与固定 rev 的 Rune 仓库）与 `cargo geiger`。
+
+推送 `main` 或 `v*` 标签时，`release` 作业用 `scripts/package_release.py` 汇总所有产物：桌面二进制打成 `.tar.gz` / `.zip` 并附 `LICENSE`、`README.md`、`SECURITY.md`；手机产物原样上传（`totp-vault-Android-arm64.apk`、`totp-vault-iOS-arm64.ipa`）；`SHA256SUMS` 覆盖每一个文件。CI 没有 Apple 签名身份，所以 iOS 的 `.ipa` 未签名，安装前要用 Xcode 或重签工具签一次。安卓若在仓库 secret 里配置 `ANDROID_KEYSTORE_BASE64`（keystore 的 base64）与 `ANDROID_KEYSTORE_PASS` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASS`，就用这把固定密钥签名，升级可直接覆盖安装；不配置则用一次性调试密钥，只能全新安装。
 
 ## 它做什么
 

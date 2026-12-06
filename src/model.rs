@@ -1060,7 +1060,7 @@ impl State {
         self.auth_error = None;
         let parent = self.gate_parent;
         self.gate_verdict
-            .request(parent, move |parent| crate::gate::platform_verify(parent));
+            .request(parent, crate::gate::platform_verify);
         true
     }
 

@@ -364,7 +364,6 @@ impl Vault {
         if records.len() > MAX_RECORDS {
             return Err(Error::TooMany);
         }
-        let records = records;
         let key = self.vault_key()?;
         let bytes = encode(&self.material, &key, &records)?;
         self.replace(&bytes)?;

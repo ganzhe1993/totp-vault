@@ -165,17 +165,25 @@ cp "$SO_PATH" "$OUT/apk/lib/$ABI/lib${LIB_STEM}.so"
 
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 
-KEYSTORE="$TARGET_DIR/android/debug.keystore"
+# A supplied keystore (ANDROID_KEYSTORE) must keep the same key across builds or an
+# update cannot install over the previous APK. CI restores one from a secret; without
+# it this falls back to a throwaway debug key, which is only good for fresh installs.
+KEYSTORE="${ANDROID_KEYSTORE:-$TARGET_DIR/android/debug.keystore}"
+KS_PASS="${ANDROID_KEYSTORE_PASS:-android}"
+KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"
+KEY_PASS="${ANDROID_KEY_PASS:-$KS_PASS}"
 if [ ! -f "$KEYSTORE" ]; then
+  mkdir -p "$(dirname "$KEYSTORE")"
   keytool -genkeypair -noprompt \
-    -keystore "$KEYSTORE" -storepass android -keypass android \
-    -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+    -keystore "$KEYSTORE" -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+    -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=TOTP Vault Debug,O=TOTP Vault,C=US" >/dev/null 2>&1
 fi
 
 APK="$OUT/${PKG}-${ABI}.apk"
 "$BUILD_TOOLS/apksigner" sign \
-  --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
+  --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" \
+  --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" \
   --out "$APK" "$OUT/aligned.apk"
 
 echo "Built APK: $APK"

@@ -7,6 +7,7 @@
 #   ./脚本工具/编译为苹果手机版本.command --simulator --build-only leave dist/ios-sim/"TOTP Vault".app, no install
 #   ./脚本工具/编译为苹果手机版本.command --no-launch              build + install, but do not launch
 #   ./脚本工具/编译为苹果手机版本.command --debug                  debug profile (faster incremental builds)
+#   ./脚本工具/编译为苹果手机版本.command --unsigned --build-only  unsigned .app for CI / re-signing (device)
 #
 # The framework is a local Rune checkout (see Cargo.toml). The iOS host lives in
 # src/ios_host.rs and embeds the Rune view through rune::ios::view_app.
@@ -14,8 +15,10 @@
 # Prerequisites: Xcode + iOS SDK and rustup target aarch64-apple-ios (device) or
 # aarch64-apple-ios-sim (simulator). A device build also needs a development
 # certificate and a provisioning profile; set IOS_SIGN_IDENTITY / IOS_PROFILE to
-# override discovery. The simulator build uses the booted Simulator, or boots the
-# first available iPhone when none is booted; set SIM_DEVICE to a name or UDID.
+# override discovery, or pass --unsigned to skip signing entirely (CI output that
+# is re-signed before install). The simulator build uses the booted Simulator, or
+# boots the first available iPhone when none is booted; set SIM_DEVICE to a name
+# or UDID.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,6 +32,7 @@ VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)"
 INSTALL=1
 LAUNCH=1
 SIMULATOR=0
+UNSIGNED=0
 PROFILE=release
 CARGO_PROFILE_ARGS=(--release)
 
@@ -44,11 +48,19 @@ while [ $# -gt 0 ]; do
         --debug) PROFILE=debug; CARGO_PROFILE_ARGS=() ;;
         --build-only) INSTALL=0 ;;
         --no-launch) LAUNCH=0 ;;
-        -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --unsigned) UNSIGNED=1 ;;
+        -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "未知参数: $1" ;;
     esac
     shift
 done
+
+if [ "$UNSIGNED" -eq 1 ] && [ "$SIMULATOR" -eq 1 ]; then
+    die "--unsigned 只用于真机构建；模拟器构建固定 ad-hoc 签名。"
+fi
+if [ "$UNSIGNED" -eq 1 ] && [ "$INSTALL" -eq 1 ]; then
+    die "--unsigned 只能配合 --build-only：未签名的 .app 不能安装。"
+fi
 
 if [ "$SIMULATOR" -eq 1 ]; then
     RUST_TARGET=aarch64-apple-ios-sim
@@ -223,6 +235,10 @@ if [ "$SIMULATOR" -eq 1 ]; then
     say "签名并验证（模拟器 ad-hoc）"
     codesign --force --sign - "$APP"
     codesign --verify --strict "$APP"
+elif [ "$UNSIGNED" -eq 1 ]; then
+    # CI has no Apple Development identity. Keeping the .app unsigned keeps the
+    # artifact re-signable with any team (Xcode, or a sideload tool).
+    say "未签名（CI 产物，安装前需签名）"
 else
     SIGN_ID="${IOS_SIGN_IDENTITY:-}"
     if [ -z "$SIGN_ID" ]; then

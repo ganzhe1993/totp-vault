@@ -26,10 +26,6 @@ use std::time::Duration;
 /// is a few MiB; this is an order of magnitude above that and still bounds the allocation.
 pub const MAX_SHOT_BYTES: u64 = 48 << 20;
 
-/// A whole-desktop shot is fast; this only stops a hung portal or tool from holding the
-/// worker forever.
-const CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
     /// This target has no capture backend compiled in.
@@ -38,8 +34,12 @@ pub enum Error {
     /// No portal / screencapture / PowerShell answered.
     Unavailable,
     /// The user refused the screen-recording permission, or the portal was cancelled.
+    /// Only the XDG portal reports this; the other backends fold a refusal into a failure.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Denied,
     /// The backend did not answer in time; the caller can try again.
+    /// Only the portal call has its own deadline; the tool backends kill and report failure.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Timeout,
     /// The backend ran but produced no readable image.
     Failed,
@@ -143,6 +143,10 @@ mod platform {
     use super::*;
     use std::collections::HashMap;
     use std::ffi::OsString;
+
+    /// A whole-desktop shot is fast; this only stops a hung portal from holding the worker
+    /// forever. (The local tools below get their own per-command deadline.)
+    const CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
 
     /// The portal is the one backend that works on both Wayland and X11. The desktop's own
     /// screenshot service may still be missing (a bare WM without xdg-desktop-portal), so the

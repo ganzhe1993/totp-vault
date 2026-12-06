@@ -1,6 +1,6 @@
 # cargo-deny: supply-chain policy. Checked in CI (`supply-chain` job).
 # Licenses: permissive allow-list (anything else, incl. copyleft, fails).
-# Sources: everything must come from crates.io (no git deps).
+# Sources: crates.io plus the pinned Rune checkout; no other git or registry.
 [graph]
 
 [advisories]
@@ -13,6 +13,9 @@ ignore = [
 ]
 
 [licenses]
+# The OFL/Ubuntu-font entries below cover the fonts bundled with include_bytes!
+# rather than a crate, so they are never "encountered" in the crate graph.
+unused-allowed-license = "allow"
 allow = [
     "MIT",
     "Apache-2.0",
@@ -23,6 +26,12 @@ allow = [
     "Zlib",
     "Unlicense",
     "MPL-2.0",
+    # LLVM's Apache-2.0 variant (ar_archive_writer, via psm/stacker).
+    "Apache-2.0 WITH LLVM-exception",
+    # Mozilla JPEG encoder (mozjpeg, via nokhwa's decoder).
+    "IJG",
+    # CA data, not code (webpki-roots, via ureq).
+    "CDLA-Permissive-2.0",
     # Embedded GUI fonts (OFL/Ubuntu-font are font-specific permissive).
     "OFL-1.1",
     "Ubuntu-font-1.0",
@@ -36,3 +45,6 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# Rune is pinned to one rev in Cargo.toml; its vendored patch crates come from
+# the same repository, so that checkout is the only git source allowed.
+allow-git = ["https://github.com/anomalyco/rune"]
