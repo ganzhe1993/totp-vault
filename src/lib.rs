@@ -184,9 +184,10 @@ fn app() -> App<State> {
         })
         .on_focus(on_focus)
         .on_visibility(on_visibility)
-        // The phone's width stays fixed; the window height belongs to the user. A minimum
-        // and maximum on the same width axis keep horizontal resizing and Aero Snap from
-        // widening it, while the height spans from a usable floor to effectively no cap.
+        // The phone's width stays fixed; the window height belongs to the user. The same
+        // min/max width pins ordinary dragging, and the root view re-asserts the width after
+        // a window-manager snap/tile that bypasses the hint. The height spans from a usable
+        // floor to effectively no cap.
         .window_options(WindowOptions {
             resizable: true,
             min_size: Some((PHONE_W, WINDOW_H_MIN)),

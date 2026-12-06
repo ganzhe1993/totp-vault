@@ -402,6 +402,13 @@ do not, plus the evidence that they are true.
   exactly the deadline and assert before the next frame. A test cannot inject `on_focus`:
   `Runtime::hooks` is private in this rev, so drive the callback's model method directly.
   (`crates/rune/src/runtime/frame.rs` `frame_split`)
+- **A window manager's snap/tile/zoom path bypasses min/max size hints.** The same-width
+  `min_size`/`max_size` only governs user dragging (Win32 `WM_GETMINMAXINFO`, X11 size hints,
+  macOS zoom); Snap Layouts/Win+arrow, tiling compositors and any direct rect assignment still
+  widen the window. Re-assert the width from the root's `El::on_layout_tx` with
+  `tx.resize_window_instant`, not `App::on_window_geometry`, which samples the native window on
+  every idle turn (an X11 server round trip). (`vendor/winit/src/platform_impl/windows/event_loop.rs`
+  `WM_GETMINMAXINFO`, `src/view.rs`)
 
 ## Pins
 

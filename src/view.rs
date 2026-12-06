@@ -3,7 +3,7 @@
 use rune::{col, row, text, Cx, El};
 
 use crate::i18n;
-use crate::model::{Screen, State};
+use crate::model::{Screen, State, PHONE_W};
 use crate::theme::{self, AppTheme};
 use crate::ui;
 
@@ -39,7 +39,24 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::About => ui::settings::about(s, &t),
     };
 
-    let mut root = col().key("phone").w_full().h_full().fill(t.bg);
+    let mut root = col()
+        .key("phone")
+        .w_full()
+        .h_full()
+        .fill(t.bg)
+        // A window manager's own snap/tile/zoom path can assign a rect the min/max hints in
+        // WindowOptions cannot stop (Win+Left or Snap Layouts, a tiling compositor, macOS
+        // zoom). The root spans the window, so its laid-out width is the window's: pull it
+        // back to the phone width after such a resize and keep the height the user got.
+        // Phones are the device itself, so their screen width is never clamped.
+        .on_layout_tx(|s: &mut State, [_, _, w, h], tx: &mut rune::Tx| {
+            if cfg!(target_arch = "wasm32") || s.mobile || h <= 0.0 {
+                return;
+            }
+            if (w - PHONE_W).abs() > 0.5 {
+                tx.resize_window_instant((PHONE_W, h));
+            }
+        });
     // Where Rune replaced the native titlebar (Wayland without server-side decorations,
     // Windows, macOS) the view owns the band the close button sits over. It stays out of the
     // phone content's 390×844 box so the layout below is unchanged.
