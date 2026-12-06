@@ -1,17 +1,17 @@
-//! First-run gate setup and the app-open gate.
+//! First-run start page and the app-open gate.
 //!
-//! No password input exists here. On a device with an enrolled face/fingerprint the
-//! only way in is that platform API; on every other device it is a PIN of at least
-//! a 4–12 character PIN. The vault key itself is held by the OS keystore, never by this UI.
+//! There is no app password and no app PIN. Where the OS has an enrolled gate
+//! (Windows Hello, Touch ID / Face ID, fprintd) every open goes through it; where it
+//! does not, the page says so and the vault key is left to the keystore's own
+//! at-rest protection. The vault key itself is held by the OS keystore, never by this UI.
 
-use rune::{col, row, text, El};
-use rune_kit::{Checkbox, Kit};
+use rune::{col, text, El};
+use rune_kit::Kit;
 
-use crate::gate::GateKind;
 use crate::i18n;
 use crate::model::State;
 use crate::theme::AppTheme;
-use crate::ui::{self, icons, BODY, CAPTION, HEADING};
+use crate::ui::{self, icons, BODY, HEADING};
 
 fn badge(t: &AppTheme) -> El {
     // The badge needs its own fixed-height slot: a bare sized row reports less
@@ -22,7 +22,7 @@ fn badge(t: &AppTheme) -> El {
         .items_center()
         .justify_center()
         .child(
-            row()
+            rune::row()
                 .size(62.0, 62.0)
                 .radius(20.0)
                 .center()
@@ -31,220 +31,75 @@ fn badge(t: &AppTheme) -> El {
         )
 }
 
-fn pin_fields(k: &Kit, s: &State) -> Vec<El> {
-    vec![
-        ui::labelled(
-            k,
-            i18n::t("gate.pin"),
-            ui::input::<State, _>(
-                k,
-                "gate/pin",
-                &s.gate_pin,
-                |s: &mut State| &mut s.gate_pin,
-                i18n::t("gate.pin_hint"),
-                true,
-            ),
-        ),
-        ui::labelled(
-            k,
-            i18n::t("gate.confirm"),
-            ui::input::<State, _>(
-                k,
-                "gate/confirm",
-                &s.gate_confirm,
-                |s: &mut State| &mut s.gate_confirm,
-                i18n::t("gate.pin_hint"),
-                true,
-            ),
-        ),
-    ]
-}
-
-/// Bind a gate before any vault is opened. `first_run` also creates the vault
-/// immediately after a successful binding.
-fn setup(s: &State, t: &AppTheme, k: &Kit, first_run: bool) -> El {
-    let mut items: Vec<El> = vec![col()
+fn hero(t: &AppTheme, title: &'static str) -> El {
+    col()
         .w_full()
         .gap(6.0)
         .pt(30.0)
         .pb(16.0)
         .items_center()
         .child(badge(t))
-        .child(
-            text(i18n::t("gate.setup_title"))
-                .font(HEADING)
-                .color(t.text),
-        )
-        .child(
-            text(i18n::t("gate.setup_note"))
-                .font(BODY)
-                .color(t.muted)
-                .wrap(),
-        )];
-    if s.platform_gate_available() {
-        // No PIN is offered on a biometric device: that would be the downgrade
-        // path the user explicitly asked us to remove.
-        items.push(
-            text(i18n::t(crate::gate::NOTE_BIOMETRIC))
-                .font(BODY)
-                .color(t.muted)
-                .wrap(),
-        );
+        .child(text(i18n::t(title)).font(HEADING).color(t.text))
+}
+
+/// First run: create the empty, keystore-only vault. On a device with a platform
+/// gate the OS must prove the user first; with no gate the button is the whole step.
+pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
+    let pending = s.gate_probe_pending();
+    let available = s.platform_gate_available();
+    let note = if pending {
+        crate::gate::CHECKING
+    } else if available {
+        crate::gate::NOTE_BIOMETRIC
     } else {
-        items.extend(pin_fields(k, s));
-    }
+        crate::gate::NO_PLATFORM
+    };
+    let mut items = vec![
+        hero(t, "gate.setup_title"),
+        text(i18n::t(note)).font(BODY).color(t.muted).wrap(),
+        text(i18n::t("gate.setup_note"))
+            .font(BODY)
+            .color(t.muted)
+            .wrap(),
+    ];
     if let Some(err) = s.auth_error {
         items.push(ui::notice(t, i18n::t(err)));
     }
-    let submit_key = if first_run {
-        "gate/start"
-    } else {
-        "gate/setup"
-    };
-    let submit_label = if first_run {
-        i18n::t("gate.start")
-    } else {
-        i18n::t("gate.setup_submit")
-    };
-    // Enter confirms from inside either PIN field, as clicking the button does.
-    let footer = if s.platform_gate_available() {
-        vec![
-            // The system prompt runs on a worker; the vault is created in `poll` when
-            // the OS answers, so the button only starts the prompt.
-            ui::primary(
-                t,
-                submit_label,
-                submit_key,
-                s.gate_job.is_none(),
-                |s: &mut State| {
-                    s.setup_biometric();
-                },
-            )
-            .default_button(),
-        ]
-    } else {
-        vec![
-            ui::primary(t, submit_label, submit_key, true, move |s: &mut State| {
-                if s.setup_pin() && first_run {
-                    let _ = s.create_vault();
-                }
-            })
-            .default_button(),
-        ]
-    };
     ui::screen(
         s,
         "gate-setup",
         t,
         ui::header(s, t, i18n::t("app.title"), false, None),
         ui::body(items),
-        Some(ui::footer(footer)),
+        Some(ui::footer(vec![ui::primary(
+            t,
+            i18n::t("gate.start"),
+            "gate/start",
+            !pending,
+            |s: &mut State| {
+                s.setup_gate();
+            },
+        )
+        .default_button()])),
     )
 }
 
-/// Verify the gate on every launch and after every idle lock.
-pub fn unlock(s: &State, t: &AppTheme, k: &Kit) -> El {
-    if s.needs_gate_setup() {
-        return setup(s, t, k, false);
-    }
-    let biometric = s.gate_kind() == GateKind::Biometric;
-    // `remember_pin` is only the preference; `remember_ready` means the OS store
-    // really holds the marker. Never promise a one-press open without it.
-    let remembered = !biometric && s.remember_pin && s.remember_ready;
-    // With a remembered marker the field itself carries the whole hint, so a
-    // second sentence above it would only add noise.
-    let subtitle = if biometric {
-        Some(crate::gate::UNLOCK_NOTE_BIOMETRIC)
-    } else if remembered {
-        None
+/// Verify the gate on every launch and after every idle lock. The startup probe, not
+/// this page, decides whether a verification step exists at all.
+pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
+    let pending = s.gate_probe_pending();
+    let available = s.platform_gate_available();
+    let note = if pending {
+        crate::gate::CHECKING
+    } else if available {
+        crate::gate::UNLOCK_NOTE_BIOMETRIC
     } else {
-        Some("gate.pin_unlock_note")
+        crate::gate::NO_PLATFORM
     };
-    let mut hero = col()
-        .w_full()
-        .gap(6.0)
-        .pt(30.0)
-        .pb(16.0)
-        .items_center()
-        .child(badge(t))
-        .child(
-            text(i18n::t("gate.unlock_title"))
-                .font(HEADING)
-                .color(t.text),
-        );
-    if let Some(subtitle) = subtitle {
-        hero = hero.child(text(i18n::t(subtitle)).font(BODY).color(t.muted).wrap());
-    }
-    let mut items: Vec<El> = vec![hero];
-    if !biometric {
-        // Unlock sits inline to the right of the PIN field; Enter in the field
-        // still presses it because it stays the screen's default button.
-        // The text input defaults to its natural width; make it take the leftover
-        // space so the button keeps its auto width. A remembered marker turns the
-        // box into a read-only hint: the PIN must not be typed over a marker that
-        // already opens the vault. Unticking "remember" makes it editable again.
-        let field = row()
-            .w_full()
-            .center_y()
-            .gap(10.0)
-            .child(
-                ui::input::<State, _>(
-                    k,
-                    "gate/pin",
-                    &s.gate_pin,
-                    |s: &mut State| &mut s.gate_pin,
-                    if remembered {
-                        i18n::t("gate.pin_remembered_hint")
-                    } else {
-                        i18n::t("gate.pin_hint")
-                    },
-                    true,
-                )
-                .grow(1.0)
-                .min_w(0.0)
-                .disabled(remembered),
-            )
-            .child(
-                ui::primary_auto(
-                    t,
-                    i18n::t("gate.unlock"),
-                    "gate/unlock",
-                    true,
-                    |s: &mut State| {
-                        let _ = s.unlock_with_gate();
-                    },
-                )
-                .default_button(),
-            );
-        items.push(ui::labelled(k, i18n::t("gate.pin"), field));
-        // Remembering the PIN keeps a marker in the OS keystore, never the PIN; the
-        // box only records intent until the next successful unlock proves the PIN.
-        // The shared-device warning rides on the same row, in the danger colour.
-        let mut remember_row = row()
-            .key("gate/remember-row")
-            .w_full()
-            .gap(10.0)
-            .center_y()
-            .child(
-                Checkbox::new(s.remember_pin)
-                    .label(i18n::t("gate.remember"))
-                    .on_toggle(|s: &mut State| s.set_remember_pin(!s.remember_pin))
-                    .build(k)
-                    .key("gate/remember"),
-            );
-        if s.remember_pin {
-            remember_row = remember_row.child(
-                text(i18n::t("gate.remember_warning"))
-                    .key("gate/remember-note")
-                    .font(CAPTION)
-                    .color(t.danger)
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .wrap(),
-            );
-        }
-        items.push(remember_row);
-    }
+    let mut items = vec![
+        hero(t, "gate.unlock_title"),
+        text(i18n::t(note)).font(BODY).color(t.muted).wrap(),
+    ];
     if let Some(err) = s.auth_error {
         items.push(ui::notice(t, i18n::t(err)));
         // A missing key or an old/corrupt vault cannot be fixed by retrying the gate.
@@ -259,12 +114,15 @@ pub fn unlock(s: &State, t: &AppTheme, k: &Kit) -> El {
             ));
         }
     }
-    // Without a PIN field there is no inline row to host the button, so the
-    // biometric unlock keeps its full-width footer button.
-    let footer = biometric.then(|| {
+    let label = if available {
+        i18n::t(crate::gate::USE_BIOMETRIC)
+    } else {
+        i18n::t("gate.unlock")
+    };
+    let footer = (!pending).then(|| {
         ui::footer(vec![ui::primary(
             t,
-            i18n::t(crate::gate::USE_BIOMETRIC),
+            label,
             "gate/unlock",
             s.gate_job.is_none(),
             |s: &mut State| {
@@ -277,14 +135,9 @@ pub fn unlock(s: &State, t: &AppTheme, k: &Kit) -> El {
         s,
         "unlock",
         t,
-        // No title on the unlock screen; the badge and "解锁" heading below carry the page.
+        // No title on the unlock screen; the badge and heading below carry the page.
         ui::header(s, t, "", false, None),
         ui::body(items),
         footer,
     )
-}
-
-/// First run: bind the gate, then create an empty keystore-only vault.
-pub fn create(s: &State, t: &AppTheme, k: &Kit) -> El {
-    setup(s, t, k, true)
 }

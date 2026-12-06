@@ -14,7 +14,9 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
     // A mobile biometric gate fixes the policy to "immediately" and has no control
     // to offer: the whole auto-lock row is hidden rather than shown read-only.
     let mut security = Vec::new();
-    if !s.requires_immediate_lock() {
+    // Without a platform gate there is nothing to re-verify after an idle lock;
+    // offering a timer would only promise a gate that does not exist.
+    if !s.requires_immediate_lock() && s.platform_gate_available() {
         let labels = lock_labels();
         let current = lock_label(s.auto_lock_min, &labels);
         let choices = labels.clone();
@@ -75,13 +77,30 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             Some(i18n::t(theme_name(s.theme_override)).into()),
             |s: &mut State| s.cycle_theme(),
         ),
-        ui::nav_row(
-            t,
-            "settings/gate",
-            i18n::t("settings.gate"),
-            Some(i18n::t(s.gate_kind().label()).into()),
-            |s: &mut State| s.open_pin_sheet(),
-        ),
+        {
+            let gate_value = if s.gate_probe_pending() {
+                i18n::t("gate.checking").to_string()
+            } else if s.platform_gate_available() {
+                i18n::t(crate::gate::LABEL).to_string()
+            } else {
+                i18n::t("settings.gate_os_store").to_string()
+            };
+            row()
+                .key("settings/gate")
+                .w_full()
+                .min_h(46.0)
+                .gap(10.0)
+                .center_y()
+                .px(2.0)
+                .child(
+                    text(i18n::t("settings.gate"))
+                        .font(BODY)
+                        .color(t.text)
+                        .grow(1.0)
+                        .truncate(),
+                )
+                .child(text(gate_value).font(CAPTION).color(t.muted).truncate())
+        },
     ]);
     if s.lang_open {
         let mut picker = col()

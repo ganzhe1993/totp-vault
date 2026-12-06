@@ -14,17 +14,17 @@
 
 错误 key、位翻转、截断、schema 不符、vault_id 不符、回滚（HLC 低于高水位）都返回错误；同步出错时本地记录逐字不变。文件写入用同目录临时文件 + fsync + rename + 目录 fsync，会话持有指纹，外部改动报 `Changed`。POSIX 0600/0700。
 
-## 打开应用的门禁（`gate.json`）
+## 打开应用的门禁
 
-首次运行必须先绑定门禁，之后才能创建/打开密码库：
+没有应用口令，也没有应用 PIN；`gate.json`、Argon2 校验和「记住 PIN」标记都已删除。门禁只有一层：**平台自己的用户验证**。
 
-1. **优先平台解锁**：检测到已录入的指纹/人脸（Linux 为 fprintd 已录入指纹）或已配置的 Windows Hello，绑定时先验证一次，以后每次启动/闲置解锁都调用平台 API；闲置自动锁定时，前台窗口会直接弹出系统验证，窗口在后台则等重新获得焦点再弹。**配置为平台验证后没有应用 PIN 降级路径**：传感器或 API 失败就拒绝打开，并给出明确错误。Windows Hello 的验证方式由系统决定（face / 指纹 / 安全密钥 / Hello PIN）；Hello PIN 是系统绑定的 Hello 因素，不是本应用的 Argon2 PIN，应用既不保存也读不到它。
-2. **没有生物识别才用 PIN**：4–12 位任意字符（大小写字母、数字、符号、非 ASCII 均可），只校验字符数不限制字符类型；Argon2id(t=3, m=64MiB, p=4) 慢哈希存在 `gate.json`（0600）。只有哈希，不含 PIN 本身，也不含 `vault_key`。输错不会释放钥匙串里的 key。
-3. **可选「记住 PIN 码」**（仅 PIN 门禁；生物识别设备不提供跳过路径）：勾选后，下一次 PIN 验证成功时在系统钥匙串的 `totp-vault/device` 服务下写入一个随机 32 字节标记——**不是 PIN 本身**。之后解锁页留空 PIN、点「解锁」或按回车即用该标记放行；输入任何 PIN 时仍按正常校验。取消勾选、修改 PIN 或重新绑定门禁都会删除标记。标记只在本机系统钥匙串里，和 `vault_key` 属于同一条"信任设备"边界：能读钥匙串的进程本来就能读 key，所以它不提供超出平台存储的保密性；共用设备不应启用。
+- 启动时在门禁工作线程上探测本机是否已录入平台验证（Windows Hello、macOS/iOS 的 Touch ID / Face ID、Linux 的 fprintd）。答案经 `poll` 回到 UI，`view` 从不直接调用平台 API。
+- **有平台验证**：每次冷启动、每次闲置解锁都调用系统弹窗，验证通过后才从系统钥匙串读取 `vault_key`；验证失败就拒绝打开，没有应用侧的降级路径。Windows Hello 由系统决定用 face / 指纹 / 安全密钥 / Hello PIN，Hello PIN 是系统因素，应用既不保存也读不到。
+- **没有平台验证**：应用直接以钥匙串的静态保护打开，首次运行页和解锁页明说这一点。未录入指纹的 Linux 桌面、未配置 Hello 的 Windows、尚未接原生生物识别的 Android 都属于这一类。
+- iOS/Android 上一旦有平台验证，自动锁定固定为「立即」，设置页隐藏自动锁定栏；没有门禁的设备不提供闲置计时，因为锁上之后没有任何东西可以再验证。
+- **平台验证只是“谁在使用这台设备”的检查，不改变钥匙串的加密**：能读当前用户钥匙串的进程仍然能读 `vault_key`。真正把 key 绑到用户验证上的实现（Android Keystore 的 `setUserAuthenticationRequired`、Apple 的 `SecAccessControl`、Windows Hello 的 key credential）尚未接入，见 `docs/PLATFORM-AUTH.md`。
 
-每次冷启动与每次闲置自动锁定都重新验证；"不锁定"只取消闲置计时，不代表跳过门禁。iOS/Android 上一旦绑定生物识别，自动锁定固定为「立即」，设置页隐藏整个自动锁定栏：窗口一离开屏幕（应用进入后台）就锁定，不再按闲置分钟数计时；PIN 门禁仍使用可选的闲置时长。设置页可以改 PIN，但不会改动 `vault_key`。
-
-平台门禁的实现边界见 `docs/PLATFORM-AUTH.md`：Linux 用 fprintd，macOS/iOS 用 LocalAuthentication（Touch ID / Face ID，仅生物识别策略，无系统密码降级），Windows 用 Windows Hello（`UserConsentVerifier`，系统决定用 face / 指纹 / 安全密钥 / Hello PIN，应用无法只请求生物识别）；Android 的原生生物识别 API 仍待对应 target 的桥接模块，在此之前使用 PIN 门禁，钥匙串存储本身已按平台切换。Apple 与 Windows 的系统弹窗由系统进程绘制，应用只收到成功/失败，人脸、指纹与 Hello 凭据不进入应用内存、日志或文件。平台验证在门禁工作线程上等待系统结论，结论经 `poll` 回到 UI 线程；窗口在弹窗期间保持可绘制，且验证结果决定是否释放钥匙串里的 `vault_key`，按钮点击本身不释放。
+平台门禁的实现边界见 `docs/PLATFORM-AUTH.md`：Linux 用 fprintd，macOS/iOS 用 LocalAuthentication（Touch ID / Face ID，仅生物识别策略，无系统密码降级），Windows 用 Windows Hello（`UserConsentVerifier`，系统决定用 face / 指纹 / 安全密钥 / Hello PIN）；Android 的原生生物识别桥仍待接入，在此之前没有门禁，钥匙串存储本身已按平台切换。Apple 与 Windows 的系统弹窗由系统进程绘制，应用只收到成功/失败，人脸、指纹与 Hello 凭据不进入应用内存、日志或文件。平台验证在门禁工作线程上等待系统结论，结论经 `poll` 回到 UI 线程；窗口在弹窗期间保持可绘制，且验证结果决定是否释放钥匙串里的 `vault_key`，按钮点击本身不释放。每次冷启动与每次闲置自动锁定都重新验证；"不锁定"只取消闲置计时，不代表跳过门禁。
 
 ## 同步
 
@@ -61,6 +61,6 @@ Cloudflare 侧即使整库被拖走，拿到的也只是逐条 AEAD 密文；但
 
 - 设备已解锁时的本地内存/剪贴板读取（剪贴板 15 秒清理仅防事后遗留）。
 - 已登录系统账户的进程直接调用平台钥匙串 API（这是"信任设备"模型的固有边界）。
-- 生物识别设备上的 PIN 降级：本实现故意不提供。
+- 没有平台验证的设备上的第二因素：只有系统钥匙串的静态保护，没有应用级验证。
 - 同账号 Cloudflare token 被滥用：token 权限由用户在 CF 侧控制。
 - 恶意 OS/输入法/屏幕录制。

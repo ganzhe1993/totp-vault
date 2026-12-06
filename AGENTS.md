@@ -150,18 +150,18 @@ right.
   countdowns, QR pixels, sync progress) is rendered until the gate passed and `vault_key` is out
   of the platform store. Locking drops the vault, entries and transfer previews; "never lock"
   only disables the idle timer, never the gate.
-- **A bound biometric has no PIN fallback.** If the device has one, a sensor/API failure refuses
-  to open; a wrong PIN changes nothing and releases no key. Every cold start and every idle
-  unlock re-verifies. Windows Hello is the platform gate on Windows: the OS may ask for the
-  Hello PIN (a Hello factor, not the app PIN), but the app never offers its own PIN after Hello
-  is bound.
-- **A phone biometric gate locks immediately.** On iOS/Android, enabling biometric unlock fixes
-  the auto-lock policy to "immediately" and Settings hides the auto-lock row entirely: the vault
+- **The platform gate is the only gate.** There is no app password and no app PIN. When the
+  device has an enrolled platform gate (Windows Hello, Touch ID / Face ID, fprintd), every cold
+  start and every idle unlock re-verifies and a sensor/API failure refuses to open. With no
+  platform gate, opening is left to the keystore's own at-rest protection and the UI must say
+  so; never invent a second secret or imply a verification that did not happen. The platform
+  prompt is a presence check, not a cryptographic binding of `vault_key` — do not claim one
+  until the per-platform wrapping in `docs/PLATFORM-AUTH.md` exists.
+- **A phone platform gate locks immediately.** On iOS/Android, a platform gate fixes the
+  auto-lock policy to "immediately" and Settings hides the auto-lock row entirely: the vault
   locks when the window leaves the screen (the app goes to the background), not after an idle
-  delay. A PIN gate keeps the normal picker.
-- **"Remember PIN" only arms a PIN gate.** The tick writes a random marker to the OS keystore
-  after a *successful* PIN entry, never the PIN itself; it is dropped when the box is cleared,
-  the PIN changes or the gate is re-bound, and no biometric gate may take that branch.
+  delay. A device with no platform gate has no idle-lock timer: locking it would leave nothing
+  to verify against.
 - **Fail closed.** Bad header, AEAD, schema, `vault_id`, rollback or truncation is an error, not
   a best guess; a failed sync leaves local records byte-identical. Never show a partial vault.
 - **Sync is ciphertext-only, not a secrecy boundary.** D1 holds no plaintext, but the record key
@@ -175,16 +175,17 @@ right.
   Leaving the scan, locking or closing the window releases the camera. Transfer QR payloads are
   plaintext seeds: never log, screenshot or persist them, and clear previews on leave.
 - **No secret in a log or a lingering clipboard.** `diag` redacts before writing and callers
-  pass failure categories, never tokens, PINs, URIs or plaintext. Codes and URIs go through
+  pass failure categories, never tokens, vault keys, URIs or plaintext. Codes and URIs go through
   `tx.copy_secret` so the clipboard clears after 15 s.
 - **Never render a state the code cannot reach.** "Synced", "backup done", "imported",
   "verified" must come from the real state machine; a scene or snapshot is a fixture, not proof.
 - **Only wired capabilities are claimed.** macOS and iOS use a live AVFoundation camera
   (nokhwa and objc2 respectively); Android still uses the image path. Apple biometrics come
   from LocalAuthentication on macOS/iOS, Windows uses Windows Hello through
-  `UserConsentVerifier` (face, fingerprint, security key or the Hello PIN — the OS chooses),
-  and Android BiometricPrompt still falls back to PIN. Don't advertise a target feature that
-  has no code path.
+  `UserConsentVerifier` (face, fingerprint, security key or the Hello PIN — the OS chooses).
+  Android BiometricPrompt is not wired, so Android currently has no gate step; don't advertise
+  one, and don't add an app PIN back to fill the gap. Don't advertise a target feature that has
+  no code path.
 
 ## Localisation
 

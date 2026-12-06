@@ -88,9 +88,7 @@ fn on_visibility(s: &mut State, visible: bool, tx: &mut Tx) {
 fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     match &ev.key {
         Key::Escape => {
-            if s.set_pin_open {
-                s.close_pin_sheet();
-            } else if s.menu_key.is_some() {
+            if s.menu_key.is_some() {
                 s.menu_key = None;
             } else if !s.search.text.is_empty() && s.screen == Screen::Codes {
                 s.search = rune::TextEdit::new("");
@@ -209,7 +207,6 @@ fn app() -> App<State> {
             s.window = Some(window_handle.clone());
             s.gate_parent = parent;
             s.save_prefs(); // persist a freshly generated sync device id
-            s.refresh_remember_ready(); // the "remembered" line needs the real marker
             s.start_gate_probe(); // off-thread; views never ask the platform themselves
             s.try_gate_unlock();
             tx.instant();
@@ -239,8 +236,6 @@ type Scene = (&'static str, fn(&mut State));
 
 const SCENES: &[Scene] = &[
     ("unlock", scene_unlock),
-    ("unlock-remember", scene_unlock_remember),
-    ("unlock-biometric", scene_unlock_biometric),
     ("unlock-de", scene_unlock_de),
     ("unlock-el", scene_unlock_el),
     ("unlock-es", scene_unlock_es),
@@ -263,8 +258,6 @@ const SCENES: &[Scene] = &[
     ("settings", scene_settings),
     ("settings-hi", scene_settings_hi),
     ("settings-zht", scene_settings_zht),
-    ("pin-sheet", scene_pin_sheet),
-    ("pin-sheet-biometric", scene_pin_sheet_biometric),
     ("settings-lock-open", scene_settings_lock_open),
     ("settings-lang-open", scene_settings_lang_open),
     ("settings-mobile", scene_settings_mobile),
@@ -306,46 +299,21 @@ const SCENES: &[Scene] = &[
     ("zht", scene_zht),
 ];
 
-fn gate_config(s: &mut State, kind: crate::gate::GateKind) {
-    s.gate_config = Some(crate::gate::GateConfig {
-        kind,
-        salt: String::new(),
-        hash: String::new(),
-    });
-}
-
 fn scene_unlock(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Unlock;
     s.vault = None;
     s.entries.clear();
     s.auth_error = None;
-    // Fixtures must not inherit the developer machine's remembered-PIN preference.
-    s.remember_pin = false;
-    s.remember_ready = false;
-    gate_config(s, crate::gate::GateKind::Pin);
-}
-
-fn scene_unlock_biometric(s: &mut State) {
-    scene_unlock(s);
-    gate_config(s, crate::gate::GateKind::Biometric);
-}
-
-/// The unlock page with "remember PIN" ticked and its marker present: the field
-/// shows the hint and is display-only.
-fn scene_unlock_remember(s: &mut State) {
-    scene_unlock(s);
-    s.remember_pin = true;
-    s.remember_ready = true;
+    s.platform_gate = Some(true);
 }
 
 fn scene_create(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Unlock;
     s.creating = true;
-    s.gate_config = None;
+    s.platform_gate = Some(true);
     s.auth_error = None;
-    s.set_pin_open = false;
 }
 
 fn scene_codes(s: &mut State) {
@@ -409,7 +377,8 @@ fn scene_edit(s: &mut State) {
 fn scene_settings(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Settings;
-    // A configured gate is the shipped default; its trade-off note stays visible.
+    // The shipped default: a device with an enrolled platform gate.
+    s.platform_gate = Some(true);
 }
 
 fn scene_settings_hi(s: &mut State) {
@@ -422,22 +391,6 @@ fn scene_settings_zht(s: &mut State) {
     scene_locale(s, 8);
     s.screen = Screen::Settings;
     s.lang_open = true;
-}
-
-fn scene_pin_sheet(s: &mut State) {
-    scene_settings(s);
-    gate_config(s, crate::gate::GateKind::Pin);
-    s.set_pin_open = true;
-    s.gate_current = rune::TextEdit::new("123456");
-    s.gate_pin = rune::TextEdit::new("654321");
-    s.gate_confirm = rune::TextEdit::new("65432");
-    s.auth_error = Some("gate.mismatch");
-}
-
-fn scene_pin_sheet_biometric(s: &mut State) {
-    scene_settings(s);
-    gate_config(s, crate::gate::GateKind::Biometric);
-    s.set_pin_open = true;
 }
 
 fn scene_settings_lock_open(s: &mut State) {
@@ -461,7 +414,7 @@ fn scene_settings_mobile(s: &mut State) {
 /// Settings on a phone whose gate is biometric: auto-lock is stated, not pickable.
 fn scene_settings_biometric(s: &mut State) {
     scene_settings_mobile(s);
-    gate_config(s, crate::gate::GateKind::Biometric);
+    s.platform_gate = Some(true);
     s.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
     s.prefs.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
 }
@@ -781,7 +734,6 @@ fn scene_zht(s: &mut State) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gate::{GateConfig, GateKind};
     use crate::keystore::{KeyStore, MemoryKeyStore};
     use std::sync::Arc;
 
@@ -919,28 +871,27 @@ mod tests {
         let mut state = State::with_fixtures_at(dir.join("prefs.json"));
         state.vault_path = path;
         state.key_store = store;
-        state.gate_config = Some(GateConfig {
-            kind: GateKind::Pin,
-            salt: String::new(),
-            hash: String::new(),
-        });
         state.vault =
             Some(totpvault_vault::v2::Vault::unlock_with_key(&state.vault_path, &key).unwrap());
         state.entries.clear();
         (state, dir, RK.to_string())
     }
 
-    /// Build a fresh, unlocked device with a real PIN and in-memory keystore.
-    fn fresh_pin_state(tag: &str) -> (State, std::path::PathBuf) {
+    /// A gated device with a real vault and an in-memory keystore.
+    fn fresh_gated_state(tag: &str) -> (State, std::path::PathBuf) {
         let dir = unique_dir(tag);
         let mut state = State::new_at(dir.join("prefs.json"));
         state.vault_path = dir.join("vault.dat");
         state.key_store = Arc::new(MemoryKeyStore::default());
-        state.gate_pin = rune::TextEdit::new("123456");
-        state.gate_confirm = rune::TextEdit::new("123456");
-        assert!(state.setup_pin());
+        state.platform_gate = Some(true);
         assert!(state.create_vault());
         (state, dir)
+    }
+
+    /// Land a successful OS verification, exactly as `poll` does after the prompt.
+    fn open_with_os(state: &mut State) -> bool {
+        state.gate_job = Some(model::GateJob::Unlock);
+        state.finish_gate_job(true, 0.0)
     }
 
     /// The same-app branch is plaintext: full records, no container, no key prompt.
@@ -1798,47 +1749,33 @@ mod tests {
         }
         assert!(r.state.toast.is_none(), "the toast goes away on its own");
     }
-
-    #[test]
-    fn wrong_pin_does_not_unlock() {
-        let dir = unique_dir("wrong-pin");
-        let cfg =
-            crate::gate::configure_pin_at(&dir.join("gate.json"), "123456", "123456").unwrap();
-        let mut r = rt(State::with_fixtures());
-        r.state.screen = Screen::Unlock;
-        r.state.vault = None;
-        r.state.gate_config = Some(cfg);
-        settle(&mut r);
-        r.state.gate_pin = rune::TextEdit::new("000000");
-        assert!(!r.state.unlock_with_gate());
-        assert_eq!(r.state.auth_error, Some("gate.pin_error"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         unique_dir(tag)
     }
 
-    /// A vault that still has a real password offers the cure on the spot: unlock and
-    /// never ask again, without detouring through Settings.
+    /// A locked vault opens again only after the OS verified the user, and the
+    /// same gate opens it on the next launch.
     #[test]
-    fn the_pin_unlocks_on_the_next_launch() {
-        let (mut state, dir) = fresh_pin_state("pin-unlock");
+    fn the_platform_gate_opens_the_next_launch() {
+        let (mut state, dir) = fresh_gated_state("gate-unlock");
         let key_store = state.key_store.clone();
         state.lock();
         let mut r = rt(state);
         settle(&mut r);
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        tap(&mut r, "gate/unlock");
+        assert!(
+            r.state.unlock_with_gate(),
+            "a gated device starts the OS prompt"
+        );
+        assert!(r.state.finish_gate_job(true, 0.0));
         assert!(r.state.vault.is_some());
 
         let mut restarted = State::new_at(dir.join("prefs.json"));
         restarted.vault_path = r.state.vault_path.clone();
         restarted.key_store = key_store;
-        restarted.gate_pin = rune::TextEdit::new("123456");
+        restarted.platform_gate = Some(true);
         assert!(
-            restarted.unlock_with_gate(),
-            "the PIN opens the vault next launch"
+            open_with_os(&mut restarted),
+            "the gate opens it next launch"
         );
         assert_eq!(restarted.screen, Screen::Codes);
         let _ = std::fs::remove_dir_all(dir);
@@ -1853,6 +1790,7 @@ mod tests {
         state.vault_path = vault_path;
         state.vault = Some(vault);
         state.screen = Screen::Settings;
+        state.platform_gate = Some(true);
         let mut r = rt(state);
         assert!(r.find("settings/lock-trigger").is_some());
         tap(&mut r, "settings/lock-trigger");
@@ -1881,6 +1819,7 @@ mod tests {
         let dir = temp_dir("lock-minutes");
         let mut state = State::with_fixtures_at(dir.join("prefs.json"));
         state.screen = Screen::Settings;
+        state.platform_gate = Some(true);
         let mut r = rt(state);
         tap(&mut r, "settings/lock-trigger");
         assert!(r.find("option6").is_some());
@@ -1976,10 +1915,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// First run must not ask for anything: the vault is created with a random key
-    /// and that key is wrapped locally before the screen ever shows codes.
+    /// First run creates the vault behind the platform gate, and nothing app-owned
+    /// holds a secret of its own.
     #[test]
-    fn a_fresh_device_binds_a_pin_before_creating_the_vault() {
+    fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
         let dir = temp_dir("gate-create");
         let prefs = dir.join("prefs.json");
         let mut state = State::new_at(prefs.clone());
@@ -1987,23 +1926,23 @@ mod tests {
         state.creating = true;
         state.screen = Screen::Unlock;
         state.key_store = Arc::new(MemoryKeyStore::default());
+        state.platform_gate = Some(true);
 
         let mut r = rt(state);
-        assert!(
-            r.find("gate/pin").is_some(),
-            "the gate is set up before anything else"
-        );
+        assert!(r.find("gate/start").is_some(), "the start page is up");
+        assert!(r.find("gate/pin").is_none(), "there is no PIN field");
         assert!(
             r.find("create/password").is_none(),
             "there is no password field anywhere"
         );
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        r.state.gate_confirm = rune::TextEdit::new("123456");
-        tap(&mut r, "gate/start");
+        // The button only starts the OS prompt; the verdict lands in poll.
+        assert!(r.state.setup_gate());
+        assert_eq!(r.state.gate_job, Some(model::GateJob::Setup));
+        assert!(r.state.finish_gate_job(true, 0.0));
 
         assert_eq!(r.state.screen, Screen::Codes);
         assert!(r.state.vault.is_some());
-        assert!(dir.join("gate.json").exists(), "the gate is bound on disk");
+        assert!(!dir.join("gate.json").exists(), "no app-owned gate file");
         assert!(
             !dir.join("device.key").exists(),
             "no app-owned key file is left behind"
@@ -2014,26 +1953,24 @@ mod tests {
         let mut restarted = State::new_at(prefs);
         restarted.vault_path = vault_path;
         restarted.key_store = key_store;
-        restarted.gate_pin = rune::TextEdit::new("654321");
-        assert!(!restarted.unlock_with_gate(), "a wrong PIN never opens it");
-        restarted.gate_pin = rune::TextEdit::new("123456");
-        assert!(restarted.unlock_with_gate(), "the right PIN does");
+        restarted.platform_gate = Some(true);
+        assert!(open_with_os(&mut restarted), "the OS gate opens it again");
         assert_eq!(restarted.screen, Screen::Codes);
         let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Locking hides the codes; getting them back always goes through the gate.
     #[test]
-    fn a_locked_vault_requires_the_pin_again() {
-        let (state, dir) = fresh_pin_state("gate-lock");
+    fn a_locked_vault_requires_the_platform_gate_again() {
+        let (state, dir) = fresh_gated_state("gate-lock");
         let mut r = rt(state);
         r.state.lock();
         settle(&mut r);
-        assert!(r.find("gate/pin").is_some());
+        assert!(r.find("gate/unlock").is_some());
         assert!(r.find("unlock/password").is_none());
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        tap(&mut r, "gate/unlock");
-        assert!(r.state.vault.is_some(), "the correct PIN unlocks");
+        assert!(r.state.unlock_with_gate());
+        assert!(r.state.finish_gate_job(true, 0.0));
+        assert!(r.state.vault.is_some(), "the verified gate unlocks");
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2041,8 +1978,7 @@ mod tests {
     /// timer locked the vault: the unlock page itself owes one system prompt.
     #[test]
     fn idle_auto_lock_raises_the_platform_prompt() {
-        let (mut state, dir) = fresh_pin_state("auto-gate");
-        gate_config(&mut state, GateKind::Biometric);
+        let (mut state, dir) = fresh_gated_state("auto-gate");
         state.auto_lock_min = 1;
         state.last_interaction = 0.0;
         state.window_focused = true;
@@ -2064,8 +2000,7 @@ mod tests {
     /// of it: the prompt waits for the focus gain that brings the window back.
     #[test]
     fn idle_auto_lock_waits_for_focus_before_prompting() {
-        let (mut state, dir) = fresh_pin_state("auto-gate-blur");
-        gate_config(&mut state, GateKind::Biometric);
+        let (mut state, dir) = fresh_gated_state("auto-gate-blur");
         state.auto_lock_min = 1;
         state.last_interaction = 0.0;
         state.window_focused = false;
@@ -2083,368 +2018,6 @@ mod tests {
         assert!(!r.state.auto_unlock_pending);
         let _ = std::fs::remove_dir_all(dir);
     }
-
-    /// The platform prompt runs on a worker, so its verdict decides the switch, not the
-    /// button press. A refused prompt must leave the PIN gate exactly as it was.
-    #[test]
-    fn a_refused_platform_prompt_leaves_the_pin_gate_in_place() {
-        let (mut state, dir) = fresh_pin_state("gate-switch");
-        state.set_pin_open = true;
-        state.remember_pin = true;
-        state.prefs.remember_pin = true;
-
-        state.gate_job = Some(model::GateJob::Switch);
-        assert!(state.finish_gate_job(false, 0.0));
-        assert_eq!(
-            state.gate_config.as_ref().unwrap().kind,
-            crate::gate::GateKind::Pin,
-            "a refused prompt never replaces the gate"
-        );
-        assert_eq!(state.auth_error, Some(crate::gate::FAILED_BIOMETRIC));
-        assert!(state.set_pin_open, "the sheet stays open for a retry");
-        assert!(state.remember_pin, "nothing proved the old PIN changed");
-
-        state.gate_job = Some(model::GateJob::Switch);
-        assert!(state.finish_gate_job(true, 0.0));
-        assert_eq!(
-            state.gate_config.as_ref().unwrap().kind,
-            crate::gate::GateKind::Biometric
-        );
-        assert!(!state.set_pin_open, "the sheet closes after the switch");
-        assert!(
-            state.toast.is_some(),
-            "the user is told the switch happened"
-        );
-        assert!(
-            !state.remember_pin,
-            "the marker proved only the old PIN and is dropped"
-        );
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn changing_the_pin_does_not_touch_the_vault_key() {
-        let (state, dir) = fresh_pin_state("pin-change");
-        let mut r = rt(state);
-        r.state.screen = Screen::Settings;
-        settle(&mut r);
-        tap(&mut r, "settings/gate");
-        assert!(r.find("settings/pin").is_some());
-        r.state.gate_current = rune::TextEdit::new("123456");
-        r.state.gate_pin = rune::TextEdit::new("654321");
-        r.state.gate_confirm = rune::TextEdit::new("654321");
-        tap(&mut r, "pin/save");
-        assert!(!r.state.set_pin_open);
-        r.state.lock();
-        r.state.gate_pin = rune::TextEdit::new("654321");
-        assert!(
-            r.state.unlock_with_gate(),
-            "the new PIN opens the same vault"
-        );
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// "Remember PIN" writes a keystore marker only after the PIN was proved; an
-    /// empty field then opens the gate with one press, and the marker never holds
-    /// the PIN itself.
-    #[test]
-    fn a_remembered_pin_opens_without_typing_it_again() {
-        let (mut state, dir) = fresh_pin_state("remember-pin");
-        state.set_remember_pin(true);
-        assert!(
-            state
-                .key_store
-                .load_slot(crate::keystore::REMEMBER_SLOT)
-                .unwrap()
-                .is_none(),
-            "ticking the box alone proves nothing and writes no marker"
-        );
-        state.lock();
-        state.gate_pin = rune::TextEdit::new("");
-        assert!(!state.unlock_with_gate());
-        assert_eq!(state.auth_error, Some("gate.remember_missing"));
-
-        // Prove the PIN once; that is what arms the marker.
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate());
-        let marker = state
-            .key_store
-            .load_slot(crate::keystore::REMEMBER_SLOT)
-            .unwrap()
-            .expect("marker stored after the PIN was proved");
-        assert!(!marker.contains("123456"), "the PIN is never stored");
-
-        state.lock();
-        state.gate_pin = rune::TextEdit::new("");
-        assert!(
-            state.unlock_with_gate(),
-            "the marker opens the gate without the PIN"
-        );
-        assert_eq!(state.screen, Screen::Codes);
-
-        // A restart keeps the preference and the marker: the next launch is one press.
-        let vault_path = state.vault_path.clone();
-        let store = state.key_store.clone();
-        state.lock();
-        let mut restarted = State::new_at(dir.join("prefs.json"));
-        restarted.vault_path = vault_path;
-        restarted.key_store = store;
-        assert!(restarted.remember_pin);
-        assert!(
-            !restarted.remember_ready,
-            "a new process must not assume the marker before reading it"
-        );
-        restarted.refresh_remember_ready();
-        assert!(
-            restarted.remember_ready,
-            "the marker is still in the platform store"
-        );
-        restarted.gate_pin = rune::TextEdit::new("");
-        assert!(restarted.unlock_with_gate(), "{:?}", restarted.auth_error);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn unticking_remember_pin_drops_the_marker() {
-        let (mut state, dir) = fresh_pin_state("remember-off");
-        state.set_remember_pin(true);
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate());
-        assert!(state
-            .key_store
-            .load_slot(crate::keystore::REMEMBER_SLOT)
-            .unwrap()
-            .is_some());
-
-        state.set_remember_pin(false);
-        assert!(!state.prefs.remember_pin);
-        assert!(state
-            .key_store
-            .load_slot(crate::keystore::REMEMBER_SLOT)
-            .unwrap()
-            .is_none());
-        state.lock();
-        state.gate_pin = rune::TextEdit::new("");
-        assert!(!state.unlock_with_gate(), "no marker, no free pass");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn a_wrong_pin_never_arms_the_remember_marker() {
-        let (mut state, dir) = fresh_pin_state("remember-wrong");
-        state.set_remember_pin(true);
-        state.lock();
-        state.gate_pin = rune::TextEdit::new("000000");
-        assert!(!state.unlock_with_gate());
-        assert!(state
-            .key_store
-            .load_slot(crate::keystore::REMEMBER_SLOT)
-            .unwrap()
-            .is_none());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn changing_the_pin_forgets_the_remembered_marker() {
-        let (mut state, dir) = fresh_pin_state("remember-change");
-        state.set_remember_pin(true);
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate());
-        assert!(state
-            .key_store
-            .load_slot(crate::keystore::REMEMBER_SLOT)
-            .unwrap()
-            .is_some());
-
-        state.open_pin_sheet();
-        state.gate_current = rune::TextEdit::new("123456");
-        state.gate_pin = rune::TextEdit::new("654321");
-        state.gate_confirm = rune::TextEdit::new("654321");
-        assert!(state.change_pin());
-        assert!(!state.remember_pin);
-        assert!(!state.prefs.remember_pin);
-        assert!(state
-            .key_store
-            .load_slot(crate::keystore::REMEMBER_SLOT)
-            .unwrap()
-            .is_none());
-
-        state.lock();
-        state.gate_pin = rune::TextEdit::new("");
-        assert!(!state.unlock_with_gate());
-        state.gate_pin = rune::TextEdit::new("654321");
-        assert!(state.unlock_with_gate(), "the new PIN still opens it");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn the_unlock_screen_draws_the_remember_box_and_keeps_it_selected() {
-        let (state, dir) = fresh_pin_state("remember-ui");
-        let mut state = state;
-        state.lock();
-        let mut r = rt(state);
-        assert!(r.find("gate/remember").is_some());
-        assert!(r.find("gate/remember-note").is_none());
-
-        tap(&mut r, "gate/remember");
-        assert!(r.state.remember_pin);
-        assert!(r.state.prefs.remember_pin);
-        assert!(r.find("gate/remember-note").is_some());
-        let (_, check_y) = r.find("gate/remember").unwrap();
-        let (_, warn_y) = r.find("gate/remember-note").unwrap();
-        assert!(
-            (check_y - warn_y).abs() <= 8.0,
-            "the shared-device warning sits on the checkbox row"
-        );
-
-        // Only a proved PIN writes the marker; from then on the field itself says it
-        // is remembered instead of looking like nothing was saved.
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        tap(&mut r, "gate/unlock");
-        assert!(r.state.vault.is_some());
-        assert!(r.state.remember_ready);
-        r.state.lock();
-        settle(&mut r);
-        assert!(r.state.remember_ready);
-
-        // The PREFS file carries the choice across a restart, not just the in-memory state.
-        let saved = crate::prefs::load_from(&dir.join("prefs.json")).unwrap();
-        assert!(saved.remember_pin);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// A tick that never saw a successful unlock (or a wiped OS store) must not show
-    /// the "remembered" line: the next empty press would fail with an error.
-    #[test]
-    fn a_stale_remember_flag_without_marker_does_not_promise_a_free_open() {
-        let (mut state, dir) = fresh_pin_state("remember-stale");
-        state.set_remember_pin(true);
-        state.refresh_remember_ready();
-        assert!(!state.remember_ready, "no marker, nothing to promise");
-        state.lock();
-        let mut r = rt(state);
-        settle(&mut r);
-        assert!(r.state.remember_pin);
-        assert!(!r.state.remember_ready);
-
-        r.state.gate_pin = rune::TextEdit::new("");
-        tap(&mut r, "gate/unlock");
-        assert!(!r.state.remember_ready);
-        assert_eq!(r.state.auth_error, Some("gate.remember_missing"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// A remembered marker makes the field display-only: clicking it or pasting
-    /// cannot type over the PIN, until "remember" is unticked.
-    #[test]
-    fn a_remembered_pin_locks_the_field_until_the_box_is_cleared() {
-        let (mut state, dir) = fresh_pin_state("remember-locked");
-        state.set_remember_pin(true);
-        state.lock();
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate());
-        state.lock();
-        let mut r = rt(state);
-        settle(&mut r);
-        assert!(r.state.remember_ready);
-
-        tap(&mut r, "gate/pin");
-        r.paste("abcdef");
-        r.frame(1.0 / 60.0);
-        assert!(
-            r.state.gate_pin.text.is_empty(),
-            "the remembered field takes no text"
-        );
-
-        // Clearing the box unlocks the field again (it also drops the marker).
-        tap(&mut r, "gate/remember");
-        assert!(!r.state.remember_pin);
-        settle(&mut r);
-        tap(&mut r, "gate/pin");
-        r.paste("abc");
-        r.frame(1.0 / 60.0);
-        assert_eq!(r.state.gate_pin.text, "abc");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// Return in the unlock page's PIN field is the Unlock button: no mouse needed.
-    #[test]
-    fn enter_in_the_pin_field_unlocks() {
-        let (state, dir) = fresh_pin_state("pin-enter");
-        let mut r = rt(state);
-        r.state.lock();
-        settle(&mut r);
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        r.update(|_, tx| tx.focus("gate/pin", true));
-        settle(&mut r);
-        r.key(KeyEvent {
-            key: Key::Enter,
-            mods: Default::default(),
-        });
-        settle(&mut r);
-        assert!(r.state.vault.is_some(), "Return confirms the PIN");
-        assert_eq!(r.state.screen, Screen::Codes);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// Return on the first-run PIN form starts the app, exactly like the button.
-    #[test]
-    fn enter_on_the_first_run_pin_form_creates_the_vault() {
-        let dir = temp_dir("pin-enter-setup");
-        let mut state = State::new_at(dir.join("prefs.json"));
-        state.vault_path = dir.join("vault.dat");
-        state.creating = true;
-        state.screen = Screen::Unlock;
-        state.key_store = Arc::new(MemoryKeyStore::default());
-
-        let mut r = rt(state);
-        assert!(r.find("gate/pin").is_some(), "the PIN form is up");
-        r.update(|s, tx| {
-            s.gate_pin = rune::TextEdit::new("123456");
-            s.gate_confirm = rune::TextEdit::new("123456");
-            tx.focus("gate/confirm", true);
-        });
-        settle(&mut r);
-        r.key(KeyEvent {
-            key: Key::Enter,
-            mods: Default::default(),
-        });
-        settle(&mut r);
-        assert!(r.state.vault.is_some(), "Return starts the app");
-        assert_eq!(r.state.screen, Screen::Codes);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    /// Return in the change-PIN sheet saves the new PIN without reaching for Save.
-    #[test]
-    fn enter_in_the_pin_sheet_saves() {
-        let (state, dir) = fresh_pin_state("pin-sheet-enter");
-        let mut r = rt(state);
-        r.state.screen = Screen::Settings;
-        settle(&mut r);
-        tap(&mut r, "settings/gate");
-        r.update(|s, tx| {
-            s.gate_current = rune::TextEdit::new("123456");
-            s.gate_pin = rune::TextEdit::new("654321");
-            s.gate_confirm = rune::TextEdit::new("654321");
-            tx.focus("settings/pin-confirm", true);
-        });
-        settle(&mut r);
-        r.key(KeyEvent {
-            key: Key::Enter,
-            mods: Default::default(),
-        });
-        settle(&mut r);
-        assert!(!r.state.set_pin_open, "Return saves the new PIN");
-        r.state.lock();
-        r.state.gate_pin = rune::TextEdit::new("654321");
-        assert!(
-            r.state.unlock_with_gate(),
-            "the new PIN opens the same vault"
-        );
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     #[test]
     fn slash_focuses_search_and_escape_clears_it() {
         let mut r = rt(State::with_fixtures());
@@ -2477,12 +2050,9 @@ mod tests {
     #[test]
     fn opening_the_vault_with_credentials_owes_one_sync_round() {
         let (mut state, dir, _rk) = state_with_vault("gate-sync", 0);
-        let cfg =
-            crate::gate::configure_pin_at(&dir.join("gate.json"), "123456", "123456").unwrap();
-        state.gate_config = Some(cfg);
         state.vault = None;
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate());
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state));
         assert!(state.credentials.is_none());
         assert!(
             !state.sync_due_after_unlock(),
@@ -2504,8 +2074,8 @@ mod tests {
 
         state.lock();
         assert!(!state.unlock_sync, "locking drops the round that never ran");
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate());
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state));
         assert!(state.credentials.is_some());
         assert!(
             state.sync_due_after_unlock(),
@@ -2767,7 +2337,7 @@ mod tests {
     /// the old file and the account vanished; a remote delete came back the same way.
     #[test]
     fn a_synced_round_is_persisted_across_a_relock() {
-        let (mut state, dir) = fresh_pin_state("sync-land");
+        let (mut state, dir) = fresh_gated_state("sync-land");
         let plain = totpvault_vault::v2::PlainRecord {
             name: "remote@example.com".into(),
             issuer: "Example".into(),
@@ -2814,8 +2384,8 @@ mod tests {
 
         // A relock rebuilds everything from the file: only what was saved survives.
         r.state.lock();
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        assert!(r.state.unlock_with_gate(), "{:?}", r.state.auth_error);
+        r.state.platform_gate = Some(true);
+        assert!(open_with_os(&mut r.state), "{:?}", r.state.auth_error);
         let restored = r
             .state
             .entries
@@ -2831,7 +2401,7 @@ mod tests {
 
     #[test]
     fn a_remote_delete_is_not_resurrected_by_the_local_file() {
-        let (mut state, dir) = fresh_pin_state("sync-delete");
+        let (mut state, dir) = fresh_gated_state("sync-delete");
         state.add.name = rune::TextEdit::new("alice@example.com");
         state.add.secret = rune::TextEdit::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
         state.add_entry().unwrap();
@@ -2860,8 +2430,8 @@ mod tests {
         }
         assert!(r.state.entries.is_empty(), "the remote tombstone wins");
         r.state.lock();
-        r.state.gate_pin = rune::TextEdit::new("123456");
-        assert!(r.state.unlock_with_gate(), "{:?}", r.state.auth_error);
+        r.state.platform_gate = Some(true);
+        assert!(open_with_os(&mut r.state), "{:?}", r.state.auth_error);
         assert!(
             r.state.entries.iter().all(|e| e.key != key),
             "a hard delete that was never written down comes back on the next unlock"
@@ -2875,7 +2445,7 @@ mod tests {
     /// the erasure to every other one.
     #[test]
     fn restoring_a_trashed_entry_brings_its_payload_back() {
-        let (mut state, dir) = fresh_pin_state("restore-payload");
+        let (mut state, dir) = fresh_gated_state("restore-payload");
         state.add.name = rune::TextEdit::new("alice@example.com");
         state.add.issuer = rune::TextEdit::new("Example");
         state.add.secret = rune::TextEdit::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
@@ -2886,8 +2456,8 @@ mod tests {
         state.persist().unwrap();
 
         state.lock();
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate(), "{:?}", state.auth_error);
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state), "{:?}", state.auth_error);
         assert!(state
             .entries
             .iter()
@@ -2914,8 +2484,8 @@ mod tests {
         );
 
         state.lock();
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate(), "{:?}", state.auth_error);
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state), "{:?}", state.auth_error);
         let again = state.entries.iter().find(|e| e.key == key).unwrap();
         assert_eq!(
             again.plain.name, "alice@example.com",
@@ -2929,7 +2499,7 @@ mod tests {
     /// push (so the other devices learn about it) and must not break the next unlock.
     #[test]
     fn purging_a_trashed_entry_leaves_an_empty_tombstone() {
-        let (mut state, dir) = fresh_pin_state("purge-tombstone");
+        let (mut state, dir) = fresh_gated_state("purge-tombstone");
         state.add.name = rune::TextEdit::new("alice@example.com");
         state.add.secret = rune::TextEdit::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
         state.add_entry().unwrap();
@@ -2941,8 +2511,8 @@ mod tests {
         state.persist().unwrap();
 
         state.lock();
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate(), "{:?}", state.auth_error);
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state), "{:?}", state.auth_error);
         let tombstone = state.entries.iter().find(|e| e.key == key).unwrap();
         assert!(tombstone.is_purged(), "a permanent delete stays a marker");
         assert!(!tombstone.is_trashed(), "and is not listed in the trash");
@@ -2968,7 +2538,7 @@ mod tests {
     /// conditional upsert rejects it and the remote copy keeps winning.
     #[test]
     fn reopening_the_vault_keeps_the_hlc_high_water_mark() {
-        let (mut state, dir) = fresh_pin_state("hlc-watermark");
+        let (mut state, dir) = fresh_gated_state("hlc-watermark");
         let future = model::now_ms() + 86_400_000;
         let plain = totpvault_vault::v2::PlainRecord {
             name: "future@example.com".into(),
@@ -2988,8 +2558,8 @@ mod tests {
         state.vault.as_mut().unwrap().save(vec![record]).unwrap();
 
         state.lock();
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate(), "{:?}", state.auth_error);
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state), "{:?}", state.auth_error);
         state.add.name = rune::TextEdit::new("alice@example.com");
         state.add.secret = rune::TextEdit::new("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP");
         state.add_entry().unwrap();
@@ -3061,7 +2631,7 @@ mod tests {
 
     #[test]
     fn google_transfer_previews_before_it_writes_anything() {
-        let (mut state, _dir) = fresh_pin_state("google-preview");
+        let (mut state, _dir) = fresh_gated_state("google-preview");
         let before = state.entries.len();
         state.read_google_transfer(GOOGLE_SAMPLE_URI);
         assert_eq!(state.google_import.accounts.len(), 1);
@@ -3075,7 +2645,7 @@ mod tests {
 
     #[test]
     fn google_transfer_rejects_bad_images_and_keeps_the_vault_intact() {
-        let (mut state, _dir) = fresh_pin_state("google-bad");
+        let (mut state, _dir) = fresh_gated_state("google-bad");
         let before = state.entries.len();
         state.read_google_transfer("otpauth://totp/x?secret=JBSWY3DPEB3W64TMMQ");
         assert_eq!(state.google_import.error, Some("google.invalid"));
@@ -3085,7 +2655,7 @@ mod tests {
 
     #[test]
     fn google_transfer_imports_accounts_and_overwrites_a_second_scan() {
-        let (mut state, _dir) = fresh_pin_state("google-import");
+        let (mut state, _dir) = fresh_gated_state("google-import");
         let before = state.entries.len();
         state.read_google_transfer(GOOGLE_SAMPLE_URI);
         assert_eq!(state.import_google_accounts(), 1);
@@ -3108,9 +2678,8 @@ mod tests {
         let mut reopened = State::with_fixtures_at(state.prefs_path.clone());
         reopened.vault_path = state.vault_path.clone();
         reopened.key_store = state.key_store.clone();
-        reopened.gate_config = state.gate_config.clone();
-        reopened.gate_pin = rune::TextEdit::new("123456");
-        assert!(reopened.unlock_with_gate(), "{:?}", reopened.auth_error);
+        reopened.platform_gate = Some(true);
+        assert!(open_with_os(&mut reopened), "{:?}", reopened.auth_error);
         assert!(reopened
             .entries
             .iter()
@@ -3119,7 +2688,7 @@ mod tests {
 
     #[test]
     fn google_transfer_locks_discard_pending_seeds() {
-        let (mut state, _dir) = fresh_pin_state("google-lock");
+        let (mut state, _dir) = fresh_gated_state("google-lock");
         state.read_google_transfer(GOOGLE_SAMPLE_URI);
         assert!(!state.google_import.accounts.is_empty());
         state.lock();
@@ -3569,7 +3138,7 @@ mod tests {
     /// made on an offline device inside the 90-day window must not lose to "now".
     #[test]
     fn expired_trash_is_cleared_on_unlock_without_bumping_the_hlc() {
-        let (mut state, dir) = fresh_pin_state("expire-local");
+        let (mut state, dir) = fresh_gated_state("expire-local");
         state.add.name = rune::TextEdit::new("alice@example.com");
         state.add.secret = rune::TextEdit::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
         state.add_entry().unwrap();
@@ -3582,8 +3151,8 @@ mod tests {
         let before = state.entries[0].hlc.clone();
 
         state.lock();
-        state.gate_pin = rune::TextEdit::new("123456");
-        assert!(state.unlock_with_gate(), "{:?}", state.auth_error);
+        state.platform_gate = Some(true);
+        assert!(open_with_os(&mut state), "{:?}", state.auth_error);
         let marker = state.entries.iter().find(|e| e.key == key).unwrap();
         assert!(marker.is_purged());
         assert!(state.trashed().is_empty());
@@ -3627,7 +3196,7 @@ mod tests {
     /// A transfer is an account transfer: trash and permanent markers never travel in it.
     #[test]
     fn transfer_excludes_trash_and_purged_records() {
-        let (mut state, dir) = fresh_pin_state("transfer-active-only");
+        let (mut state, dir) = fresh_gated_state("transfer-active-only");
         state.add.name = rune::TextEdit::new("keep@example.com");
         state.add.secret = rune::TextEdit::new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
         state.add_entry().unwrap();

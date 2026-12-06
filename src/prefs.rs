@@ -1,4 +1,4 @@
-//! Non-secret UI preferences. Nothing in this file may contain a vault key, PIN,
+//! Non-secret UI preferences. Nothing in this file may contain a vault key, a secret,
 //! a Cloudflare token or decrypted account data.
 //!
 //! The file lives next to the app's other user configuration so it survives an
@@ -13,7 +13,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub const AUTO_LOCK_CHOICES: &[u32] = &[0, 1, 2, 5, 10, 15, 30];
 pub const DEFAULT_AUTO_LOCK_MIN: u32 = 5;
 /// Not a picker choice: a mobile biometric gate locks as soon as the app leaves
-/// the foreground. Stored as a distinct value so a later PIN gate can tell the
+/// the foreground. Stored as a distinct value so a device with no gate can tell the
 /// forced policy from a real minute count.
 pub const AUTO_LOCK_IMMEDIATE: u32 = u32::MAX;
 
@@ -66,10 +66,6 @@ pub struct Prefs {
     pub bottom_bar_h: i32,
     /// Vertical shift of the bottom bar's content; positive moves it down.
     pub bottom_content_y: i32,
-    /// Remember this device's PIN gate so a later launch opens with one press.
-    /// The flag itself is not secret; the marker it enables lives in the OS keystore,
-    /// never in this file.
-    pub remember_pin: bool,
 }
 
 fn ser_locale<S: Serializer>(index: &usize, serializer: S) -> Result<S::Ok, S::Error> {
@@ -95,7 +91,6 @@ impl Default for Prefs {
             phone_top_pad: DEFAULT_PHONE_TOP_PAD,
             bottom_bar_h: DEFAULT_BOTTOM_BAR_H,
             bottom_content_y: 0,
-            remember_pin: false,
         }
     }
 }
@@ -218,7 +213,6 @@ mod tests {
             phone_top_pad: 88,
             bottom_bar_h: 72,
             bottom_content_y: 8,
-            remember_pin: true,
         };
         save_to(&path, &p).unwrap();
         assert_eq!(load_from(&path).unwrap(), p);
@@ -328,7 +322,7 @@ mod tests {
         let path = dir.join("prefs.json");
         std::fs::write(
             &path,
-            br#"{"auto_lock_min":999,"locale":"xx","locale_manual":true,"theme_override":9,"device_id":"d","top_bar_h":999,"top_content_y":-999,"phone_top_pad":999,"bottom_bar_h":0,"bottom_content_y":999,"remember_pin":false}"#,
+            br#"{"auto_lock_min":999,"locale":"xx","locale_manual":true,"theme_override":9,"device_id":"d","top_bar_h":999,"top_content_y":-999,"phone_top_pad":999,"bottom_bar_h":0,"bottom_content_y":999}"#,
         )
         .unwrap();
         let p = load_from(&path).unwrap();

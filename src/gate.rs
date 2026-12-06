@@ -1,44 +1,18 @@
-//! App-open gate: biometric when the device has one, otherwise a 4–12 character PIN.
+//! App-open gate: the platform's own user verification, and nothing else.
 //!
-//! There is no user password anywhere in this app any more. The vault data key
-//! lives in the OS keystore (`keystore.rs`); this module only decides *when* it
-//! may be read. A configured biometric gate never falls back to the PIN: if the
-//! sensor or API fails, opening fails with a clear error. PIN is used only on
-//! devices that never offered biometrics in the first place.
-
-use std::path::{Path, PathBuf};
-
-use argon2::{Algorithm, Argon2, Params, Version};
-use base64::Engine;
-use rand::Rng;
-use serde::{Deserialize, Serialize};
-use zeroize::{Zeroize, Zeroizing};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum GateKind {
-    /// Platform consent API: Face ID/Touch ID, fprintd, Windows Hello (which may ask for the
-    /// Hello PIN) and, once wired, Android BiometricPrompt. No app-PIN fallback is ever
-    /// attempted for this kind.
-    Biometric,
-    /// Local PIN, 4–12 characters of any kind. Used only when no biometric is enrolled.
-    Pin,
-}
-
-impl GateKind {
-    pub fn label(self) -> &'static str {
-        match self {
-            // Windows Hello accepts the Hello PIN as well as face/fingerprint/security key,
-            // so the Windows build names the OS feature instead of promising a biometric.
-            GateKind::Biometric if cfg!(target_os = "windows") => "gate.hello",
-            GateKind::Biometric => "gate.biometric",
-            GateKind::Pin => "gate.pin",
-        }
-    }
-}
+//! There is no app password and no app PIN. The vault data key lives in the OS
+//! keystore (`keystore.rs`); before the key is read, the OS is asked to verify the
+//! user (Windows Hello, Touch ID / Face ID, fprintd). A device with no enrolled
+//! platform gate opens under the keystore's own at-rest protection, and the UI says
+//! so plainly instead of inventing a weaker second secret.
 
 /// User-facing copy for the platform gate. Windows Hello is the OS feature, and it may ask
 /// for the Hello PIN, so the Windows build must not say "biometric", "face" or "fingerprint".
+pub const LABEL: &str = if cfg!(target_os = "windows") {
+    "gate.hello"
+} else {
+    "gate.biometric"
+};
 pub const NOTE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
     "gate.hello_note"
 } else {
@@ -54,56 +28,18 @@ pub const USE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
 } else {
     "gate.use_biometric"
 };
-pub const CHANGED_BIOMETRIC: &str = if cfg!(target_os = "windows") {
-    "gate.hello_changed"
-} else {
-    "gate.biometric_changed"
-};
-pub const SWITCH_BIOMETRIC: &str = if cfg!(target_os = "windows") {
-    "gate.switch_hello"
-} else {
-    "gate.switch_biometric"
-};
 pub const FAILED_BIOMETRIC: &str = if cfg!(target_os = "windows") {
     "gate.hello_failed"
 } else {
     "gate.biometric_failed"
 };
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct GateConfig {
-    pub kind: GateKind,
-    /// Argon2id salt for the PIN verifier; empty for biometric devices.
-    pub salt: String,
-    /// Argon2id hash of the PIN; empty for biometric devices. Never the vault key.
-    pub hash: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GateError {
-    /// The platform biometric API refused or is unavailable *after* being bound.
-    Biometric,
-    /// Wrong PIN (or a gate that has no PIN verifier).
-    Pin,
-}
-
-impl GateError {
-    pub fn i18n_key(self) -> &'static str {
-        match self {
-            GateError::Biometric => FAILED_BIOMETRIC,
-            GateError::Pin => "gate.pin_error",
-        }
-    }
-}
-
-/// Gate configuration lives beside prefs, not inside them: it is a separate,
-/// permission-restricted file and is never synced or backed up.
-pub fn path_in(prefs_path: &Path) -> PathBuf {
-    prefs_path
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .join("gate.json")
-}
+/// This device has no enrolled platform gate, so opening is left to the keystore's
+/// own at-rest protection (the signed-in OS account). Never dress that up as a
+/// verification step: there is nobody to verify against.
+pub const NO_PLATFORM: &str = "gate.platform_missing";
+/// The startup probe has not landed yet; the gate screens must not guess.
+pub const CHECKING: &str = "gate.checking";
 
 /// Whether this device offers the platform gate (Hello, Touch ID, fprintd). Called only
 /// from a worker: the check is itself a platform call (WinRT async, fprintd-list, an
@@ -142,123 +78,6 @@ pub fn parent_handle(_window: &rune::WindowHandle) -> Option<isize> {
     None
 }
 
-pub fn load_at(path: &Path) -> Option<GateConfig> {
-    let bytes = std::fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
-fn save_at(path: &Path, config: &GateConfig) -> Result<(), String> {
-    let bytes = serde_json::to_vec(config).map_err(|e| e.to_string())?;
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
-    let mut rnd = [0u8; 8];
-    rand::rng().fill_bytes(&mut rnd);
-    let tmp = parent.join(format!(
-        ".gate-{}",
-        rnd.iter().map(|x| format!("{x:02x}")).collect::<String>()
-    ));
-    let mut file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    use std::io::Write as _;
-    file.write_all(&bytes).map_err(|e| e.to_string())?;
-    file.sync_all().map_err(|e| e.to_string())?;
-    drop(file);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
-    }
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-/// Only the character count is constrained. Letters (any case), digits, symbols
-/// and non-ASCII text are all accepted — the user picks whatever they want.
-const PIN_MIN: usize = 4;
-const PIN_MAX: usize = 12;
-
-fn pin_kek(pin: &str, salt: &[u8; 16]) -> Zeroizing<[u8; 32]> {
-    let params = Params::new(64 * 1024, 3, 4, Some(32)).expect("fixed argon2 params");
-    let ctx = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
-    let mut key = Zeroizing::new([0u8; 32]);
-    ctx.hash_password_into(pin.as_bytes(), salt, &mut key[..])
-        .expect("argon2id");
-    key
-}
-
-fn valid_pin(pin: &str) -> bool {
-    (PIN_MIN..=PIN_MAX).contains(&pin.chars().count())
-}
-
-/// Bind a PIN to this device. The PIN itself is never stored, only a slow hash;
-/// the vault key is untouched and remains in the OS keystore.
-pub fn configure_pin_at(path: &Path, pin: &str, confirm: &str) -> Result<GateConfig, &'static str> {
-    if !valid_pin(pin) {
-        return Err("gate.short");
-    }
-    if pin != confirm {
-        return Err("gate.mismatch");
-    }
-    let mut salt = [0u8; 16];
-    rand::rng().fill_bytes(&mut salt);
-    let hash = pin_kek(pin, &salt);
-    let config = GateConfig {
-        kind: GateKind::Pin,
-        salt: base64::engine::general_purpose::STANDARD.encode(salt),
-        hash: base64::engine::general_purpose::STANDARD.encode(hash.as_slice()),
-    };
-    save_at(path, &config).map_err(|_| "gate.save_failed")?;
-    Ok(config)
-}
-
-/// Bind the platform gate after `platform_verify` returned true. No secret is written to
-/// disk: the keystore entry itself is expected to be released by the OS after a match.
-///
-/// Deliberately does not call the platform itself: the verification runs on a worker, so
-/// the UI thread keeps painting while the system prompt is up.
-pub fn bind_biometric_at(path: &Path) -> Result<GateConfig, &'static str> {
-    let config = GateConfig {
-        kind: GateKind::Biometric,
-        salt: String::new(),
-        hash: String::new(),
-    };
-    save_at(path, &config).map_err(|_| "gate.save_failed")?;
-    Ok(config)
-}
-
-/// Verify a PIN gate before releasing the keystore key. The match is exhaustive: a
-/// biometric configuration has no PIN verifier and never takes this branch, even if the
-/// PIN box happens to contain something.
-pub fn verify_pin(config: &GateConfig, pin: &str) -> Result<(), GateError> {
-    if config.kind != GateKind::Pin {
-        return Err(GateError::Biometric);
-    }
-    let salt_bytes = base64::engine::general_purpose::STANDARD
-        .decode(config.salt.as_bytes())
-        .map_err(|_| GateError::Pin)?;
-    let hash_bytes = base64::engine::general_purpose::STANDARD
-        .decode(config.hash.as_bytes())
-        .map_err(|_| GateError::Pin)?;
-    if salt_bytes.len() != 16 || hash_bytes.len() != 32 {
-        return Err(GateError::Pin);
-    }
-    let mut salt = [0u8; 16];
-    salt.copy_from_slice(&salt_bytes);
-    let mut candidate = pin_kek(pin, &salt);
-    let mut diff = 0u8;
-    for (a, b) in candidate.iter().zip(hash_bytes.iter()) {
-        diff |= a ^ b;
-    }
-    candidate.zeroize();
-    if diff == 0 {
-        Ok(())
-    } else {
-        Err(GateError::Pin)
-    }
-}
-
-/// Platform biometric backends. Linux uses fprintd, Apple platforms use LocalAuthentication
-/// (Touch ID on macOS, Face ID or Touch ID on iOS), Windows uses Windows Hello through
-/// `UserConsentVerifier`; Android still uses the PIN until its native module lands (see
-/// docs/PLATFORM-AUTH.md).
 mod platform {
     #[cfg(target_os = "linux")]
     pub fn available() -> bool {
@@ -552,62 +371,5 @@ mod platform {
                 .join()
                 .is_ok_and(|result| result == UserConsentVerificationResult::Verified)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp_dir(tag: &str) -> PathBuf {
-        let mut p = std::env::temp_dir();
-        let mut rnd = [0u8; 8];
-        rand::rng().fill_bytes(&mut rnd);
-        p.push(format!(
-            "gate-{tag}-{}",
-            rnd.iter().map(|x| format!("{x:02x}")).collect::<String>()
-        ));
-        std::fs::create_dir_all(&p).unwrap();
-        p
-    }
-
-    #[test]
-    fn pin_gate_round_trip_and_rejection() {
-        let dir = temp_dir("pin");
-        let path = dir.join("gate.json");
-        // Mixed case plus a symbol proves the alphabet is no longer restricted.
-        let pin = "Ab3!xY";
-        let cfg = configure_pin_at(&path, pin, pin).unwrap();
-        assert_eq!(cfg.kind, GateKind::Pin);
-        let loaded = load_at(&path).unwrap();
-        assert_eq!(verify_pin(&loaded, pin), Ok(()));
-        assert_eq!(verify_pin(&loaded, "654321"), Err(GateError::Pin));
-        assert!(std::fs::read_to_string(&path).unwrap().find(pin).is_none());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn pin_accepts_four_to_twelve_characters_of_any_kind() {
-        let dir = temp_dir("short");
-        let path = dir.join("gate.json");
-        // Only the character count is checked: 3 and 13 fail, 4 succeeds.
-        assert_eq!(
-            configure_pin_at(&path, "abc", "abc").unwrap_err(),
-            "gate.short"
-        );
-        assert_eq!(
-            configure_pin_at(&path, "a1!b2#c3$d4e5", "a1!b2#c3$d4e5").unwrap_err(),
-            "gate.short"
-        );
-        assert_eq!(
-            configure_pin_at(&path, "aB3!", "nope").unwrap_err(),
-            "gate.mismatch"
-        );
-        assert!(load_at(&path).is_none());
-        // Four characters, two of them non-ASCII: char count, not byte count.
-        let cfg = configure_pin_at(&path, "密码12", "密码12").unwrap();
-        assert_eq!(cfg.kind, GateKind::Pin);
-        assert_eq!(verify_pin(&load_at(&path).unwrap(), "密码12"), Ok(()));
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

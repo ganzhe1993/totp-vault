@@ -218,45 +218,6 @@ where
         base.fill(t.surface_2).border(1.0, t.line)
     }
 }
-
-/// Like `primary`, but hugs its content so it can sit inline beside other
-/// controls (e.g. to the right of an input field).
-pub fn primary_auto<F>(
-    t: &AppTheme,
-    label: impl Into<String>,
-    key: &str,
-    enabled: bool,
-    on: F,
-) -> El
-where
-    F: Fn(&mut State) + 'static,
-{
-    let label = label.into();
-    let base = row()
-        .key(key)
-        .role("button")
-        .label(label.clone())
-        .focusable(enabled)
-        .h(44.0)
-        .px(18.0)
-        .radius(13.0)
-        .center()
-        .motion(motion::SNAPPY)
-        .child(
-            text(label)
-                .font(LABEL)
-                .color(if enabled { t.on_brand } else { t.faint }),
-        );
-    if enabled {
-        base.fill(t.brand)
-            .hover(lighten(t.brand, t.dark))
-            .press_scale(0.985)
-            .on_press(on)
-    } else {
-        base.fill(t.surface_2).border(1.0, t.line)
-    }
-}
-
 pub fn primary_tx<F>(t: &AppTheme, label: impl Into<String>, key: &str, enabled: bool, on: F) -> El
 where
     F: Fn(&mut State, &mut rune::Tx) + 'static,
@@ -566,7 +527,7 @@ pub fn toast(t: &AppTheme, message: &str, undo: bool) -> El {
 
 /// Modal sheet, shared by the confirm dialogs. It floats centred in the window both ways
 /// (a CSS `place-items: center` scrim) and spans 90% of the window width — the Rune take
-/// on `width: 90vw`, matching the PIN sheet in `view.rs`.
+/// on `width: 90vw`, matching the modal sheets in `view.rs`.
 pub fn sheet<F>(
     t: &AppTheme,
     vw: f32,
