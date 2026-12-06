@@ -1,6 +1,6 @@
 # TOTP Vault v1.0
 
-个人自用的 RFC 6238 验证器：单机可用、密钥本地加密；可选把**密文**同步到你自己的 Cloudflare D1 数据库。手机尺寸窗口（390×844），桌面/手机同一套视图。
+个人自用的 RFC 6238 验证器：单机可用、密钥本地加密；可选把**密文**同步到你自己的 Cloudflare D1 数据库。手机宽度窗口（390 pt，初始高度 844 pt，可纵向拉伸），桌面/手机同一套视图。
 
 ## 运行
 
@@ -13,9 +13,9 @@ cargo run -- --snap out.png --scene codes --settle --scale 2
 
 同一个用户只运行一个窗口：再次启动会把已在运行的窗口带到前台并退出，不会开出第二个实例；`--snap` / `--tree` / `--script` 等 headless 运行不占这个名额，可以和窗口同时跑。
 
-`./scripts/乌班图-自动重启.sh` 会监听 `src/`、`crates/`、`assets/` 与 `Cargo.toml`，每次保存都增量构建并重开窗口；重开前会先关闭所有正在运行的旧实例（包括手动启动的和别的 profile 的），再启动新版本。构建失败时保留旧窗口不动，修好再保存即可。窗口每次重启都要重新过门禁，这是设计如此。给它加 `--check` 则改为每次保存跑门禁而不是开窗。需要 `cargo install cargo-watch`。
+`./脚本工具/乌班图-自动重启.sh` 会监听 `src/`、`crates/`、`assets/` 与 `Cargo.toml`，每次保存都增量构建并重开窗口；重开前会先关闭所有正在运行的旧实例（包括手动启动的和别的 profile 的），再启动新版本。构建失败时保留旧窗口不动，修好再保存即可。窗口每次重启都要重新过门禁，这是设计如此。给它加 `--check` 则改为每次保存跑门禁而不是开窗。需要 `cargo install cargo-watch`。
 
-`./scripts/双端-启动.command` 同时打开 macOS 原生窗口和 iOS 模拟器（默认用已启动的那台，没有就启动第一个可用 iPhone），用来对照同一份改动在两端的效果；加 `--watch` 保存即重建并重开两端，`--build-only` 只出产物。重开窗口同样要过门禁。
+`./脚本工具/双端-启动.command` 同时打开 macOS 原生窗口和 iOS 模拟器（默认用已启动的那台，没有就启动第一个可用 iPhone），用来对照同一份改动在两端的效果；加 `--watch` 保存即重建并重开两端，`--build-only` 只出产物。重开窗口同样要过门禁。
 
 `rune dev` 可热补丁 `src/view.rs` 与 `src/ui/**/*.rs`（需先安装 rune CLI）。Rune 框架从 GitHub 的固定 rev 拉取（见 `Cargo.toml`），`rune`、`rune-kit` 与所有 `[patch.crates-io]` 共用同一个 rev。
 
@@ -23,13 +23,13 @@ cargo run -- --snap out.png --scene codes --settle --scale 2
 
 图标源在 `assets/icons/`（SVG 主稿、多尺寸 PNG、Windows `.ico`、macOS `.icns`、Android mipmap 与 iOS `AppIcon.appiconset`）；桌面运行时还会用内嵌的 512 px PNG 设置窗口与 Dock 图标。
 
-- Linux：`./scripts/编译为乌班图版本.sh --install` 装到 `~/.local`，或 `./scripts/编译为乌班图版本.sh --system` 生成并安装 `.deb`；菜单与窗口图标来自 hicolor 多尺寸 PNG/SVG。
-- macOS：`./scripts/编译为苹果电脑版本.command --install` 生成带 `.icns` 的 `TOTP Vault.app` 并装到 `~/Applications`。
-- macOS 一键安装：`./scripts/安装到苹果电脑.command` 构建后把产物移入 `~/Applications`，只保留这一份（不在 `dist/` 留下第二个 `.app`）；`--open` 安装后打开，`--debug`/`--check` 可用。
-- Windows：`./scripts/编译为视窗版本.sh` 在 Git Bash / MSYS2 里构建 release，产出 `dist/Windows/totp-vault.exe` 并直接打开（`--fast` / `--debug` / `--check` / `--no-open` / `--no-zip` 可用）；`build.rs` 把 `assets/icons/totp-vault.ico` 嵌进 exe，资源管理器、任务栏与窗口都显示该图标。
-- Android：`./scripts/安卓-启动.sh`；APK 内打包 adaptive icon 与旧版 mipmap。
-- iOS（macOS + Xcode）：`./scripts/编译为苹果手机版本.command` 构建、签名并安装到已配对的 iPhone，`--build-only` 只产出 `dist/ios/TOTP Vault.app`；`./scripts/编译为苹果手机版本.command --simulator` 构建并装进模拟器（默认已启动的那台，没有就启动第一个可用 iPhone），`--simulator --build-only` 产出 `dist/ios-sim/TOTP Vault.app`，`--debug` 用 debug profile 快速迭代。设备构建需要 Xcode、`rustup target add aarch64-apple-ios`、开发证书与 provisioning profile；模拟器只需 `rustup target add aarch64-apple-ios-sim`。
-- iPhone 一键安装：`./scripts/安装到苹果手机.command` 只选已配对的真机，构建、签名后按 bundle id 原地覆盖安装并尝试启动（不卸载，密码库数据保留，设备上不会出现第二份）；`--device <UDID>` 指定设备，`--debug`/`--check` 可用。
+- Linux：`./脚本工具/编译为乌班图版本.sh --install` 装到 `~/.local`，或 `./脚本工具/编译为乌班图版本.sh --system` 生成并安装 `.deb`；菜单与窗口图标来自 hicolor 多尺寸 PNG/SVG。
+- macOS：`./脚本工具/编译为苹果电脑版本.command --install` 生成带 `.icns` 的 `TOTP Vault.app` 并装到 `~/Applications`。
+- macOS 一键安装：`./脚本工具/安装到苹果电脑.command` 构建后把产物移入 `~/Applications`，只保留这一份（不在 `dist/` 留下第二个 `.app`）；`--open` 安装后打开，`--debug`/`--check` 可用。
+- Windows：`./脚本工具/编译为视窗版本.sh` 在 Git Bash / MSYS2 里构建 release，产出 `dist/Windows/totp-vault.exe` 并直接打开。默认是快速构建（关闭 LTO）；源码没变时直接复用上次的 exe、不再调用 cargo（`--rebuild` 强制重编）；发版加 `--ship` 用完整 LTO 换最小体积；另有 `--debug` / `--check` / `--no-open` / `--no-zip` 可用；`build.rs` 把 `assets/icons/totp-vault.ico` 嵌进 exe，资源管理器、任务栏与窗口都显示该图标。
+- Android：`./脚本工具/安卓-启动.sh`；APK 内打包 adaptive icon 与旧版 mipmap。
+- iOS（macOS + Xcode）：`./脚本工具/编译为苹果手机版本.command` 构建、签名并安装到已配对的 iPhone，`--build-only` 只产出 `dist/ios/TOTP Vault.app`；`./脚本工具/编译为苹果手机版本.command --simulator` 构建并装进模拟器（默认已启动的那台，没有就启动第一个可用 iPhone），`--simulator --build-only` 产出 `dist/ios-sim/TOTP Vault.app`，`--debug` 用 debug profile 快速迭代。设备构建需要 Xcode、`rustup target add aarch64-apple-ios`、开发证书与 provisioning profile；模拟器只需 `rustup target add aarch64-apple-ios-sim`。
+- iPhone 一键安装：`./脚本工具/安装到苹果手机.command` 只选已配对的真机，构建、签名后按 bundle id 原地覆盖安装并尝试启动（不卸载，密码库数据保留，设备上不会出现第二份）；`--device <UDID>` 指定设备，`--debug`/`--check` 可用。
 
 ## 它做什么
 

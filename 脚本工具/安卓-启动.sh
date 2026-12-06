@@ -3,10 +3,10 @@
 # running emulator or connected device. Modeled on rune/scripts/android-run.sh.
 #
 # Usage:
-#   ./scripts/安卓-启动.sh                    # x86_64 (emulator), install + launch
-#   ./scripts/安卓-启动.sh --build-only       # leave the APK in target/android/totp-vault/<abi>/
-#   ./scripts/安卓-启动.sh --abi arm64-v8a    # real arm64 device
-#   ./scripts/安卓-启动.sh --release          # release profile (opt-level=z, lto)
+#   ./脚本工具/安卓-启动.sh                    # x86_64 (emulator), install + launch
+#   ./脚本工具/安卓-启动.sh --build-only       # leave the APK in target/android/totp-vault/<abi>/
+#   ./脚本工具/安卓-启动.sh --abi arm64-v8a    # real arm64 device
+#   ./脚本工具/安卓-启动.sh --release          # release profile (opt-level=z, lto)
 #
 # Toolchain (one time):
 #   rustup target add x86_64-linux-android aarch64-linux-android

@@ -26,7 +26,7 @@ Apple 实现要点：
 - 只用生物识别策略，不请求 `DeviceOwnerAuthentication`，因此系统不会弹「使用密码」降级按钮。
 - 系统拥有传感器和弹窗（`LocalAuthentication.framework`），应用只拿到 `BOOL`；人脸/指纹数据不进入进程、日志或文件。
 - `evaluatePolicy` 的回调在框架私有队列执行，平台验证在门禁工作线程上用带 90 秒超时的通道等待；超时会 `invalidate` 取消弹窗并失败关闭。UI 线程不等待系统弹窗。
-- iOS 必须在 `Info.plist` 带 `NSFaceIDUsageDescription`（`scripts/编译为苹果手机版本.command` 已写入）；macOS 的 Touch ID 由签名后的 `.app` 使用，无需额外 entitlement。
+- iOS 必须在 `Info.plist` 带 `NSFaceIDUsageDescription`（`脚本工具/编译为苹果手机版本.command` 已写入）；macOS 的 Touch ID 由签名后的 `.app` 使用，无需额外 entitlement。
 - 无 Touch ID 的 Mac（Mac mini / Mac Pro / 无 Touch ID 键盘的 iMac）与未录入 Face ID/Touch ID 的设备会正常落到 PIN 门禁。
 
 Windows 实现要点：
@@ -69,7 +69,7 @@ Windows 实现要点：
 | Android | 未接 Camera2 | 扫码屏只显示原因；图片入口在添加账号页 |
 
 iOS 的相机权限由 `AVCaptureDevice` 在采集线程请求；`Info.plist` 的
-`NSCameraUsageDescription` 由 `scripts/编译为苹果手机版本.command` 写入。拒绝权限时
+`NSCameraUsageDescription` 由 `脚本工具/编译为苹果手机版本.command` 写入。拒绝权限时
 扫码屏显示「摄像头被占用或没有权限」，图片路径仍然可用。
 
 ## 全屏截图识别

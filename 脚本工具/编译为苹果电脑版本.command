@@ -3,10 +3,10 @@
 #
 #   dist/TOTP Vault.app          双击运行；Finder / Dock / 应用切换器显示应用图标
 #
-#   ./scripts/编译为苹果电脑版本.command              构建 release 并产出 .app
-#   ./scripts/编译为苹果电脑版本.command --install    构建后复制到 ~/Applications
-#   ./scripts/编译为苹果电脑版本.command --debug      用 debug profile 构建（更快，体积更大）
-#   ./scripts/编译为苹果电脑版本.command --check      打包前跑 cargo check --all-targets + cargo test --workspace
+#   ./脚本工具/编译为苹果电脑版本.command              构建 release 并产出 .app
+#   ./脚本工具/编译为苹果电脑版本.command --install    构建后复制到 ~/Applications
+#   ./脚本工具/编译为苹果电脑版本.command --debug      用 debug profile 构建（更快，体积更大）
+#   ./脚本工具/编译为苹果电脑版本.command --check      打包前跑 cargo check --all-targets + cargo test --workspace
 #
 # 依赖：macOS、Rust 工具链、Xcode Command Line Tools（codesign）。Rune 从 GitHub 拉取。
 # 签名默认 ad-hoc；需要 Developer ID 时设置 MAC_SIGN_IDENTITY。
@@ -40,7 +40,7 @@ usage() {
 
 产物：
   dist/TOTP Vault.app    带 Info.plist、.icns 与 ad-hoc 签名，可直接双击运行
-  MAC_SIGN_IDENTITY="Developer ID Application: ..." ./scripts/编译为苹果电脑版本.command  使用正式证书签名
+  MAC_SIGN_IDENTITY="Developer ID Application: ..." ./脚本工具/编译为苹果电脑版本.command  使用正式证书签名
 EOF
 }
 

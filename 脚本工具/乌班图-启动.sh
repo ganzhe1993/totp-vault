@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 一键启动 TOTP Vault：默认增量构建后直接开窗，不再把测试挂在启动路径上。
 #
-#   ./scripts/乌班图-启动.sh                    构建（增量）后打开窗口，缓存热时约 0.2 秒
-#   ./scripts/乌班图-启动.sh --check            只跑门禁：check --all-targets + test --workspace，不开窗
-#   ./scripts/乌班图-启动.sh --quick            不构建，直接跑现有二进制
-#   ./scripts/乌班图-启动.sh --build-only       只构建，不开窗（给自动重启脚本用）
-#   ./scripts/乌班图-启动.sh --release          优化构建（构建更慢，跑起来更流畅）
-#   ./scripts/乌班图-启动.sh --scene codes --snap codes.png --settle --scale 2
-#   ./scripts/乌班图-启动.sh --list-scenes
+#   ./脚本工具/乌班图-启动.sh                    构建（增量）后打开窗口，缓存热时约 0.2 秒
+#   ./脚本工具/乌班图-启动.sh --check            只跑门禁：check --all-targets + test --workspace，不开窗
+#   ./脚本工具/乌班图-启动.sh --quick            不构建，直接跑现有二进制
+#   ./脚本工具/乌班图-启动.sh --build-only       只构建，不开窗（给自动重启脚本用）
+#   ./脚本工具/乌班图-启动.sh --release          优化构建（构建更慢，跑起来更流畅）
+#   ./脚本工具/乌班图-启动.sh --scene codes --snap codes.png --settle --scale 2
+#   ./脚本工具/乌班图-启动.sh --list-scenes
 #
 # 除上面四个开关外，其余参数原样交给应用（--scene / --snap / --tree / --script /
 # --frames / --scale / --settle …）。热补丁式开发仍用 `rune dev`，本脚本只负责构建与启动。
@@ -41,9 +41,9 @@ usage() {
   -h, --help      显示本帮助
 
 其余参数原样交给应用，例如：
-  ./scripts/乌班图-启动.sh --scene codes --snap codes.png --settle --scale 2
-  ./scripts/乌班图-启动.sh --list-scenes
-  ./scripts/乌班图-启动.sh --tree tree.json --scene codes --settle
+  ./脚本工具/乌班图-启动.sh --scene codes --snap codes.png --settle --scale 2
+  ./脚本工具/乌班图-启动.sh --list-scenes
+  ./脚本工具/乌班图-启动.sh --tree tree.json --scene codes --settle
 EOF
 }
 
@@ -114,7 +114,7 @@ fi
 
 [ -x "$bin" ] || die "没有找到二进制：$bin"
 
-# ---- 只构建：给 scripts/乌班图-自动重启.sh 当“先编好再关旧窗口”的一步 ----
+# ---- 只构建：给 脚本工具/乌班图-自动重启.sh 当“先编好再关旧窗口”的一步 ----
 if [ "$mode" = build ]; then
     exit 0
 fi
@@ -130,7 +130,7 @@ for a in ${args[@]+"${args[@]}"}; do
 done
 if [ "$headless" -eq 0 ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
     die "没有 DISPLAY / WAYLAND_DISPLAY，窗口开不起来。
-       只要图就别开窗：./scripts/乌班图-启动.sh --scene codes --snap codes.png --settle"
+       只要图就别开窗：./脚本工具/乌班图-启动.sh --scene codes --snap codes.png --settle"
 fi
 
 if [ "$headless" -eq 0 ]; then

@@ -12,9 +12,17 @@ use zeroize::Zeroizing;
 
 pub const PHONE_W: f32 = 390.0;
 pub const PHONE_H: f32 = 844.0;
-/// The in-app titlebar band Rune draws instead of the native one, so the phone content below
-/// keeps its 390×844 design and the window is `PHONE_H + TITLEBAR_H` tall.
+/// The in-app titlebar band Rune draws instead of the native one. The phone content below
+/// still opens at 390×844, so the window starts `PHONE_H + TITLEBAR_H` tall; its height is
+/// then up to the user.
 pub const TITLEBAR_H: f32 = 40.0;
+/// The desktop window keeps the phone's 390 pt width; only its height is user-resizable.
+/// This is the floor, titlebar band included, so the header/footer and a scrollable body
+/// still fit.
+pub const WINDOW_H_MIN: f32 = 480.0;
+/// A finite height is required because winit takes one (width, height) maximum pair.
+/// 10000 pt is past any display, so it reads as "no height limit".
+pub const WINDOW_H_MAX: f32 = 10_000.0;
 pub const TRASH_TTL_MS: i64 = 90 * 24 * 3600 * 1000;
 /// A round that finished this recently is still fresh enough: auto-lock then an immediate
 /// unlock must not dial Cloudflare again.

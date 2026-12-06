@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Build, bundle, sign and install the iOS app: a connected iPhone or the Simulator.
 #
-#   ./scripts/编译为苹果手机版本.command                          build + install + launch on the paired iPhone
-#   ./scripts/编译为苹果手机版本.command --simulator              build + install + launch in the iOS Simulator
-#   ./scripts/编译为苹果手机版本.command --build-only             build and sign into dist/ios, do not install
-#   ./scripts/编译为苹果手机版本.command --simulator --build-only leave dist/ios-sim/"TOTP Vault".app, no install
-#   ./scripts/编译为苹果手机版本.command --no-launch              build + install, but do not launch
-#   ./scripts/编译为苹果手机版本.command --debug                  debug profile (faster incremental builds)
+#   ./脚本工具/编译为苹果手机版本.command                          build + install + launch on the paired iPhone
+#   ./脚本工具/编译为苹果手机版本.command --simulator              build + install + launch in the iOS Simulator
+#   ./脚本工具/编译为苹果手机版本.command --build-only             build and sign into dist/ios, do not install
+#   ./脚本工具/编译为苹果手机版本.command --simulator --build-only leave dist/ios-sim/"TOTP Vault".app, no install
+#   ./脚本工具/编译为苹果手机版本.command --no-launch              build + install, but do not launch
+#   ./脚本工具/编译为苹果手机版本.command --debug                  debug profile (faster incremental builds)
 #
 # The framework is a local Rune checkout (see Cargo.toml). The iOS host lives in
 # src/ios_host.rs and embeds the Rune view through rune::ios::view_app.

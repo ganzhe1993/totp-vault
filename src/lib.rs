@@ -30,7 +30,7 @@ mod view;
 
 use rune::{App, AppSpec, Key, KeyEvent, Tx, WindowOptions};
 
-use model::{Screen, State, PHONE_H, PHONE_W, TITLEBAR_H};
+use model::{Screen, State, PHONE_H, PHONE_W, TITLEBAR_H, WINDOW_H_MAX, WINDOW_H_MIN};
 
 fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let gate = s.take_gate_verdict(tx);
@@ -174,8 +174,8 @@ fn app() -> App<State> {
     let app = App::new(spec)
         .centered()
         // Rune draws the titlebar and its close button over the view instead of the native
-        // one. Winit's client-side frame ignores `resizable: false` on Linux and still draws a
-        // working maximize button; Rune's own frame only draws the buttons the window can do.
+        // one. The window is height-resizable, so Rune's frame offers maximize as well; the
+        // fixed width in WindowOptions caps what that can do on the horizontal axis.
         .titlebar(rune::Titlebar::new(TITLEBAR_H))
         .on_close(|s: &mut State, _tx: &mut Tx| {
             s.stop_scan();
@@ -184,8 +184,13 @@ fn app() -> App<State> {
         })
         .on_focus(on_focus)
         .on_visibility(on_visibility)
+        // The phone's width stays fixed; the window height belongs to the user. A minimum
+        // and maximum on the same width axis keep horizontal resizing and Aero Snap from
+        // widening it, while the height spans from a usable floor to effectively no cap.
         .window_options(WindowOptions {
-            resizable: false,
+            resizable: true,
+            min_size: Some((PHONE_W, WINDOW_H_MIN)),
+            max_size: Some((PHONE_W, WINDOW_H_MAX)),
             ..Default::default()
         });
     // Startup IO belongs in on_ready, which headless snapshots skip. This keeps

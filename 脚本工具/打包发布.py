@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Package downloaded build artifacts into release archives and checksums.
 
-Usage: scripts/打包发布.py <input-dir> <output-dir>
+Usage: 脚本工具/打包发布.py <input-dir> <output-dir>
 
 <input-dir> holds one directory per artifact, for example
 release-input/totp-vault-Linux-amd64/totp-vault. Windows artifacts become

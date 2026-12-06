@@ -4,12 +4,12 @@
 #   dist/totp-vault-<版本>-linux-<架构>.tar.gz   解压即用：./totp-vault
 #   dist/totp-vault_<版本>_<架构>.deb            sudo dpkg -i 安装，开始菜单可见
 #
-#   ./scripts/编译为乌班图版本.sh                 构建 release，产出上面两个包
-#   ./scripts/编译为乌班图版本.sh --install       构建后安装到 ~/.local（无需 sudo）
-#   ./scripts/编译为乌班图版本.sh --system        构建 .deb 后用 sudo dpkg 装到系统
-#   ./scripts/编译为乌班图版本.sh --no-deb        只产便携 tar.gz
-#   ./scripts/编译为乌班图版本.sh --check         打包前先跑 cargo check --all-targets + cargo test --workspace
-#   ./scripts/编译为乌班图版本.sh --fast          关掉 LTO 并放宽 codegen-units，构建更快、体积略大
+#   ./脚本工具/编译为乌班图版本.sh                 构建 release，产出上面两个包
+#   ./脚本工具/编译为乌班图版本.sh --install       构建后安装到 ~/.local（无需 sudo）
+#   ./脚本工具/编译为乌班图版本.sh --system        构建 .deb 后用 sudo dpkg 装到系统
+#   ./脚本工具/编译为乌班图版本.sh --no-deb        只产便携 tar.gz
+#   ./脚本工具/编译为乌班图版本.sh --check         打包前先跑 cargo check --all-targets + cargo test --workspace
+#   ./脚本工具/编译为乌班图版本.sh --fast          关掉 LTO 并放宽 codegen-units，构建更快、体积略大
 #
 # 依赖：Rust 工具链（cargo）、dpkg-deb。Rune 框架从 GitHub 拉取（Cargo.toml 里固定 rev）。
 set -euo pipefail
