@@ -68,7 +68,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5
 # `ndk-context`, which `src/android_jni.rs` initializes from the `JNI_OnLoad` VM.
 keyring-core = "1"
 android-native-keyring-store = "1"
-jni = "0.21"
+jni = "0.22"
 ndk-context = "0.1"
 
 # Camera capture for QR scanning. nokhwa's native backend is V4L2 on Linux, MediaFoundation
