@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
-base64 = "0.22.1"
+base64 = "0.23.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 qrcode = "0.15.0"
 # Decoder only: no image/rayon/serde features, so this stays small on Android/WASM too.

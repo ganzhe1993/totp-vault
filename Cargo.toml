@@ -41,7 +41,7 @@ totpvault-vault = { version = "1.0.0", path = "crates/vault" }
 totpvault-qrimg = { version = "1.0.0", path = "crates/qrimg" }
 totpvault-d1 = { version = "1.0.0", path = "crates/d1" }
 totpvault-sync = { version = "1.0.0", path = "crates/sync" }
-base64 = "0.22.1"
+base64 = "0.23.1"
 aead = "0.6.1"
 chacha20poly1305 = "0.11.0"
 hkdf = "0.13.0"
