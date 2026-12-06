@@ -18,11 +18,6 @@ pub const NOTE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
 } else {
     "gate.biometric_note"
 };
-pub const UNLOCK_NOTE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
-    "gate.hello_unlock_note"
-} else {
-    "gate.biometric_unlock_note"
-};
 pub const USE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
     "gate.use_hello"
 } else {

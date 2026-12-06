@@ -89,17 +89,24 @@ pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
 pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
     let pending = s.gate_probe_pending();
     let available = s.platform_gate_available();
-    let note = if pending {
-        crate::gate::CHECKING
-    } else if available {
-        crate::gate::UNLOCK_NOTE_BIOMETRIC
-    } else {
-        crate::gate::NO_PLATFORM
-    };
-    let mut items = vec![
-        hero(t, "gate.unlock_title"),
-        text(i18n::t(note)).font(BODY).color(t.muted).wrap(),
-    ];
+    let mut items = vec![hero(t, "gate.unlock_title")];
+    // The button already says what will happen; a sentence repeating it is noise.
+    // Only the two states the button cannot explain get a line.
+    if pending {
+        items.push(
+            text(i18n::t(crate::gate::CHECKING))
+                .font(BODY)
+                .color(t.muted)
+                .wrap(),
+        );
+    } else if !available {
+        items.push(
+            text(i18n::t(crate::gate::NO_PLATFORM))
+                .font(BODY)
+                .color(t.muted)
+                .wrap(),
+        );
+    }
     if let Some(err) = s.auth_error {
         items.push(ui::notice(t, i18n::t(err)));
         // A missing key or an old/corrupt vault cannot be fixed by retrying the gate.
