@@ -1,8 +1,9 @@
 # . — agent rules
 
 A cross-platform Rune app (Windows, Linux, macOS, iOS, Android): plain Rust views, GPU-rendered,
-checked headlessly. The framework is the pinned Rune rev; **Finding Rune answers** below says
-which file answers what, so nobody explores twice. This file is about **this** app.
+checked headlessly. The framework is the sibling Rune checkout `../rune`; **Finding Rune
+answers** below says which file answers what, so nobody explores twice. This file is about **this**
+app.
 `README.md` says what the app does, `ARCHITECTURE.md` maps the modules, `SECURITY.md` is the
 security boundary and the source of the invariants below; keep all three in sync with the code.
 
@@ -70,12 +71,13 @@ release is declared — record the first supported version here at that point.
 
 ## Finding Rune answers
 
-Cargo pins one Rune rev, so the checkout it downloaded **is** the framework this code compiles
-against — read that, not the website, a newer rev's notes, or memory. Resolve it once per shell:
+Rune is a path dependency on the sibling checkout `../rune` (`D:\web\rune` on this machine; upstream `dev`,
+fast-forwarded every five hours by `files\scripts\refresh-rune.ps1`). That working tree **is** the
+framework this code compiles against — read it, not the website or memory (which may describe a
+different HEAD). Resolve it once per shell:
 
 ```sh
-REV=$(sed -n 's/.*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml | head -1)
-R=$(ls -d ~/.cargo/git/checkouts/rune-*/${REV:0:7})
+R=../rune
 ```
 
 Then go straight to the file that answers the question:
@@ -106,7 +108,7 @@ What makes a lookup fast:
   labels and rects.
 - `$R/scripts/app-audit .` scans this repo for startup and frame-budget pitfalls (heuristics;
   `--strict` exits 1 on a finding). Run it before claiming a perf win — it was clean at
-  `5df9b6d`.
+  `72f3097` (2026-12-07); re-run it after a refresh.
 
 ## Platforms
 
@@ -341,7 +343,9 @@ down **in the same session** as one line in the log below, naming the file that 
 write into `~/.cargo/git/checkouts/`: it is a Cargo cache and a rev bump deletes it. If a skill or
 workflow doc for Rune exists, update it too.
 
-Checked against `5df9b6d` (2026-12-05); re-verify with **Finding Rune answers** after a bump.
+Checked against `../rune` @ `72f3097` (2026-12-07). The tree follows upstream `dev` and is
+fast-forwarded every five hours, so re-verify these facts against the current head — one outlives
+a single rev only if it still matches that tree.
 Rules that belong to one area live in that area's section — this log is for framework facts that
 do not, plus the evidence that they are true.
 
@@ -414,9 +418,24 @@ do not, plus the evidence that they are true.
 
 ## Pins
 
-- `rune` and every `[patch.crates-io]` entry share one git URL and one `rev`.
-- Bump them together, then `rune check`; no "Patch ... was not used" warnings.
-- Never hand-edit `Cargo.lock`; never add private patches for Rune's forks.
+- `rune`, `rune-kit` and every `[patch.crates-io]` entry are path dependencies on the sibling
+  checkout `../rune` (`D:\web\rune` here): the crates under `crates/`, the patched crates under
+  `vendor/`. No `rev`, no `version` requirement, never two sources for one Rune crate.
+- The relative path is the whole pin and it is not reproducible: `Cargo.lock` records a path
+  package without a source, so it cannot tell two checkouts apart. Quote
+  `git -C ../rune rev-parse --short HEAD` when recording what a result was tested against.
+- CI clones `https://github.com/anomalyco/rune` (`dev`) into `../rune` before every cargo step —
+  the path does not exist on a runner otherwise. The clone is fresh each run, so the Rune crates
+  recompile every CI run; that is the price of following `dev` instead of a rev. Dependabot can
+  no longer bump Rune (a path dependency); it only updates crates.io and action versions.
+- The checkout is shared with other apps and fast-forwarded every five hours, so an upstream break
+  hits every app at once and none can stay on an older rev.
+- Keep the nine `[patch.crates-io]` entries identical to `../rune/Cargo.toml`'s own
+  `[patch.crates-io]`; Cargo does not inherit a dependency's patches.
+- After the checkout moves run `cargo test` and `rune check`; no "Patch ... was not used"
+  warnings.
+- Never hand-edit `Cargo.lock`; a path change updates the Rune entries on the next cargo run.
+  Never add private patches for Rune's forks.
 - Web: match `wasm-bindgen-cli` to the locked `wasm-bindgen`.
 
 ## Git
@@ -425,6 +444,7 @@ do not, plus the evidence that they are true.
 
 ## Don't
 
-- Don't put app code in the Rune checkout, and don't patch Rune crates inside this repo.
+- Don't put app code in the Rune checkout, leave `../rune` dirty (the refresh job skips a dirty
+  tree), or patch Rune crates inside this repo.
 - Don't commit `target/`, snapshots, videos or logs unless a doc links to them.
 - Don't commit secrets, machine paths, session IDs or private links.

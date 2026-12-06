@@ -22,6 +22,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - name: Rune checkout (path dependency)
+        run: git clone --depth 1 --branch dev https://github.com/anomalyco/rune ../rune
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -63,6 +65,8 @@ jobs:
       ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
     steps:
       - uses: actions/checkout@v7
+      - name: Rune checkout (path dependency)
+        run: git clone --depth 1 --branch dev https://github.com/anomalyco/rune ../rune
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
@@ -95,6 +99,8 @@ jobs:
       IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@v7
+      - name: Rune checkout (path dependency)
+        run: git clone --depth 1 --branch dev https://github.com/anomalyco/rune ../rune
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
@@ -121,6 +127,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Rune checkout (path dependency)
+        run: git clone --depth 1 --branch dev https://github.com/anomalyco/rune ../rune
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Vulnerability audit

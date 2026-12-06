@@ -1,6 +1,6 @@
 # cargo-deny: supply-chain policy. Checked in CI (`supply-chain` job).
 # Licenses: permissive allow-list (anything else, incl. copyleft, fails).
-# Sources: crates.io plus the pinned Rune checkout; no other git or registry.
+# Sources: crates.io plus the local Rune checkout (a path dependency); no git or other registry.
 [graph]
 
 [advisories]
@@ -45,6 +45,6 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Rune is pinned to one rev in Cargo.toml; its vendored patch crates come from
-# the same repository, so that checkout is the only git source allowed.
+# Rune builds from the sibling path ../rune, so the graph has no git sources today. Keep the
+# upstream repository allowed so a git checkout of it (if one is ever added) is not denied.
 allow-git = ["https://github.com/anomalyco/rune"]
