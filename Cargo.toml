@@ -67,7 +67,7 @@ rune = { version = "0.0.1", git = "https://github.com/anomalyco/rune", rev = "58
 # only the ciphertext in SharedPreferences. It reads its application context from
 # `ndk-context`, which `src/android_jni.rs` initializes from the `JNI_OnLoad` VM.
 keyring-core = "1"
-android-native-keyring-store = "1"
+android-native-keyring-store = "2"
 jni = "0.21"
 ndk-context = "0.1"
 
