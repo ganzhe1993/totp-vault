@@ -33,13 +33,15 @@ use rune::{App, AppSpec, Key, KeyEvent, Tx, WindowOptions};
 use model::{Screen, State, PHONE_H, PHONE_W, TITLEBAR_H};
 
 fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
+    let gate = s.take_gate_verdict(tx);
+    let probe = s.take_gate_probe();
     let import = s.take_import_result(tx);
     let sync = s.take_sync_result(tx);
     let scan = s.take_scan_result(tx);
     let image = s.take_add_image_result(tx);
     let started = s.poll_scan_started();
     let ticked = s.tick(clock, tx);
-    import || sync || scan || image || started || ticked
+    gate || probe || import || sync || scan || image || started || ticked
 }
 
 /// returning to the window is a sync trigger, throttled inside the model so
@@ -155,6 +157,8 @@ fn app() -> App<State> {
             s.import_latest.set_waker(waker.clone());
             s.sync_latest.set_waker(waker.clone());
             s.add_image_latest.set_waker(waker.clone());
+            s.gate_verdict.set_waker(waker.clone());
+            s.gate_probe.set_waker(waker.clone());
             s.scan.latest.set_waker(waker);
         }),
         ..AppSpec::new(
@@ -184,15 +188,20 @@ fn app() -> App<State> {
     // Startup IO belongs in on_ready, which headless snapshots skip. This keeps
     // fixture scenes from ever touching the real vault or its local key store.
     let handle = app.handle();
-    let app = app.on_ready(move |_| {
+    let app = app.on_ready(move |window| {
+        // Windows Hello needs the app window as the prompt's owner; without it the system
+        // sheet can open behind the app, which reads as "frozen". Other targets ignore it.
+        let parent = crate::gate::parent_handle(window);
         let handle = handle.clone();
         let window_handle = handle.clone();
         handle.update(move |s, tx| {
             s.camera_allowed = true; // only the live window may open a real camera
             s.screen_allowed = true; // ...and take a full-screen shot for a QR scan
             s.window = Some(window_handle.clone());
+            s.gate_parent = parent;
             s.save_prefs(); // persist a freshly generated sync device id
             s.refresh_remember_ready(); // the "remembered" line needs the real marker
+            s.start_gate_probe(); // off-thread; views never ask the platform themselves
             s.try_gate_unlock();
             tx.instant();
         });
@@ -1239,7 +1248,7 @@ mod tests {
             .0[1];
         assert_eq!(rest, inset + crate::theme::metrics::PAD);
 
-        r.update(|_, tx| tx.scroll_to_y("body", 80.0));
+        r.update(|_, tx| tx.scroll_to_y("settings/body", 80.0));
         for _ in 0..30 {
             r.frame(1.0 / 60.0);
         }
@@ -1274,15 +1283,50 @@ mod tests {
     fn settings_bottom_card_keeps_gap_above_nav() {
         let (state, dir) = temp_fixture(Screen::Settings);
         let mut r = rt(state);
-        r.update(|_, tx| tx.scroll_to_bottom_instant("body"));
+        r.update(|_, tx| tx.scroll_to_bottom_instant("settings/body"));
         r.frame(0.0);
         settle(&mut r);
-        let [_, body_y, _, body_h] = r.presented("body").unwrap().0;
+        let [_, body_y, _, body_h] = r.presented("settings/body").unwrap().0;
         let [_, card_y, _, card_h] = r.presented("settings/card/backup").unwrap().0;
         let gap = body_y + body_h - (card_y + card_h);
         assert!(
             gap >= 12.0,
             "last card is {gap:.1}pt from the bottom nav; expected visible breathing room"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Settings' subpages are separate screens, so the list is destroyed when one opens.
+    /// Coming back must land on the row it was left at, not at the top of the page.
+    #[test]
+    fn returning_from_a_settings_subpage_keeps_the_scroll_position() {
+        // A phone shows the layout block, so the page is taller than the window; on
+        // desktop everything fits and there is no position to lose.
+        let (mut state, dir) = temp_fixture(Screen::Settings);
+        state.mobile = true;
+        let mut r = rt(state);
+        let rest = r.presented("settings/backup").expect("backup card").0[1];
+        r.update(|_, tx| tx.scroll_to_bottom_instant("settings/body"));
+        settle(&mut r);
+        let before = r.presented("settings/backup").expect("backup card").0[1];
+        assert!(
+            before < rest - 60.0,
+            "the list did not scroll before opening About: {before} (rest {rest})"
+        );
+
+        tap(&mut r, "settings/about");
+        assert_eq!(
+            r.state.screen,
+            Screen::About,
+            "About must open from its row"
+        );
+        tap(&mut r, "header/back");
+        assert_eq!(r.state.screen, Screen::Settings);
+
+        let after = r.presented("settings/backup").expect("backup card").0[1];
+        assert!(
+            (after - before).abs() < 1.0,
+            "back from About must restore the Settings scroll: {after} != {before}"
         );
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1982,6 +2026,44 @@ mod tests {
         r.state.gate_pin = rune::TextEdit::new("123456");
         tap(&mut r, "gate/unlock");
         assert!(r.state.vault.is_some(), "the correct PIN unlocks");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The platform prompt runs on a worker, so its verdict decides the switch, not the
+    /// button press. A refused prompt must leave the PIN gate exactly as it was.
+    #[test]
+    fn a_refused_platform_prompt_leaves_the_pin_gate_in_place() {
+        let (mut state, dir) = fresh_pin_state("gate-switch");
+        state.set_pin_open = true;
+        state.remember_pin = true;
+        state.prefs.remember_pin = true;
+
+        state.gate_job = Some(model::GateJob::Switch);
+        assert!(state.finish_gate_job(false, 0.0));
+        assert_eq!(
+            state.gate_config.as_ref().unwrap().kind,
+            crate::gate::GateKind::Pin,
+            "a refused prompt never replaces the gate"
+        );
+        assert_eq!(state.auth_error, Some(crate::gate::FAILED_BIOMETRIC));
+        assert!(state.set_pin_open, "the sheet stays open for a retry");
+        assert!(state.remember_pin, "nothing proved the old PIN changed");
+
+        state.gate_job = Some(model::GateJob::Switch);
+        assert!(state.finish_gate_job(true, 0.0));
+        assert_eq!(
+            state.gate_config.as_ref().unwrap().kind,
+            crate::gate::GateKind::Biometric
+        );
+        assert!(!state.set_pin_open, "the sheet closes after the switch");
+        assert!(
+            state.toast.is_some(),
+            "the user is told the switch happened"
+        );
+        assert!(
+            !state.remember_pin,
+            "the marker proved only the old PIN and is dropped"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

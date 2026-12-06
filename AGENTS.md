@@ -376,6 +376,19 @@ do not, plus the evidence that they are true.
   descendant; a finger on the row itself becomes `Mode::Drag` past the touch slop and the list
   never pans. Use both: `touch_drag_axis(true)` for the row, `claims_drag_axis(true)` for the
   children. (`runtime/input/touch.rs` `press_drags`, `src/ui/codes.rs`)
+- **A scroll viewport's offset dies with its node.** `scroll.scrolls` is keyed by
+  `NodeId` and pruned on unmount (`runtime/commit/prune.rs`), so a page reached by another
+  screen (Settings → About/Trash/Cloud/Backup) comes back at the top. `on_scroll_offset` can
+  only set a `Live`, not state; keep that `Live` in state and restore it from `on_mount` with
+  `tx.scroll_to_instant` — the mount request lands before the watcher reports the new node's
+  offset, so the saved value is not clobbered. (`src/ui/mod.rs` `status_body`)
+- **A WinRT async `join` on the UI thread deadlocks Windows Hello.** `IAsyncOperation::join`
+  is an event wait that pumps no messages (`windows-future/src/waiter.rs`); on an STA the
+  completion is queued to that same blocked thread, so the window shows "Not responding" and
+  `UserConsentVerifier` never finishes. Run gate calls on a worker in an MTA apartment and land
+  the verdict through `Latest` + `poll`; raise the prompt with
+  `RequestVerificationForWindowAsync` and the app HWND, or it can open behind the window.
+  (`src/gate.rs`, `src/model.rs`)
 - **On iOS the display link rests between frames, and a lifecycle callback's commit does not
   restart it.** `FrameDone` stops the link when nothing animates; `Effect::SetActive` runs
   `window_focus` (and thus `on_focus`) without a wake, so an unlock or state change made there

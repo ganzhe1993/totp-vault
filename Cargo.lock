@@ -5208,6 +5208,7 @@ dependencies = [
  "totpvault-totp",
  "totpvault-vault",
  "windows",
+ "windows-future",
  "winresource",
  "zbus",
  "zeroize",

@@ -98,9 +98,9 @@ where
 /// top spacing stays the same.
 const BODY_GAP: f32 = 12.0;
 
-fn body_with(children: Vec<El>, padding_top: f32) -> El {
+fn body_with(key: &str, children: Vec<El>, padding_top: f32) -> El {
     col()
-        .key("body")
+        .key(key)
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -120,7 +120,7 @@ pub fn body(children: impl IntoIterator<Item = El>) -> El {
     // Put the breathing room in the content instead, where scrolling cannot eat it.
     let mut children: Vec<El> = children.into_iter().collect();
     children.push(el().key("body/bottom-space").w_full().h(12.0).a11y_hidden());
-    body_with(children, metrics::PAD)
+    body_with("body", children, metrics::PAD)
 }
 
 /// The body of a page without a fixed header (Settings). The viewport reaches the top of
@@ -140,17 +140,28 @@ pub fn status_body(s: &State, children: impl IntoIterator<Item = El>) -> El {
             .a11y_hidden(),
     );
     children.push(el().key("body/bottom-space").w_full().h(12.0).a11y_hidden());
-    let body = body_with(children, 0.0);
+    let mut body = body_with("settings/body", children, 0.0);
     // There is no fixed header to paint the band on a phone, so a section scrolling up
     // must not run under the clock at full strength. The fade spans exactly the inset the
     // user set (the status-bar band): the page colour at the top edge, clear content
     // below it. At rest nothing is hidden, so no fade is drawn; desktop keeps its
     // titlebar and gets none.
     if s.mobile {
-        body.scroll_edge_fade(s.phone_top_inset().max(20.0))
-    } else {
-        body
+        body = body.scroll_edge_fade(s.phone_top_inset().max(20.0));
     }
+    // Settings' subpages are separate screens, so this viewport is destroyed when one
+    // opens. Remember where it stood and put the list back when it mounts again: a back
+    // press belongs on the row it came from, not at the top of the page.
+    let saved = s.settings_scroll.clone();
+    body.on_scroll_offset(move |at: rune::ScrollPos| {
+        saved.set(at.offset[1]);
+    })
+    .on_mount(|s: &mut State, tx: &mut rune::Tx| {
+        let y = s.settings_scroll.get();
+        if y > 0.0 {
+            tx.scroll_to_instant("settings/body", 0.0, y);
+        }
+    })
 }
 
 pub fn footer(children: impl IntoIterator<Item = El>) -> El {

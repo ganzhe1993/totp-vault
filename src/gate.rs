@@ -105,14 +105,41 @@ pub fn path_in(prefs_path: &Path) -> PathBuf {
         .join("gate.json")
 }
 
-/// Pick the strongest gate this device actually offers. Biometrics win; there is
-/// deliberately no way to choose a PIN on a device with an enrolled sensor.
-pub fn preferred_kind() -> GateKind {
-    if platform::available() {
-        GateKind::Biometric
-    } else {
-        GateKind::Pin
-    }
+/// Whether this device offers the platform gate (Hello, Touch ID, fprintd). Called only
+/// from a worker: the check is itself a platform call (WinRT async, fprintd-list, an
+/// LAContext preflight), so a view or a UI handler must never wait for it.
+pub fn platform_available() -> bool {
+    platform::available()
+}
+
+/// Show the platform gate's own prompt and block until the OS answers. Called only from
+/// the gate worker; the UI thread stays free to paint, and on Windows that is also what
+/// lets COM deliver the async completion instead of deadlocking the app.
+///
+/// `parent` is the native window handle used to own the prompt on Windows. Without it a
+/// desktop `UserConsentVerifier` prompt can open behind the window, which looks exactly
+/// like a frozen app.
+pub fn platform_verify(parent: Option<isize>) -> bool {
+    platform::verify(parent)
+}
+
+/// The parent handle for the system prompt. Only Windows needs one; every other target
+/// keeps the platform's own prompt ownership.
+#[cfg(target_os = "windows")]
+pub fn parent_handle(window: &rune::WindowHandle) -> Option<isize> {
+    use rune::raw_window_handle::RawWindowHandle;
+    window
+        .with_raw_handle(|handle| match handle.as_raw() {
+            RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+            _ => None,
+        })
+        .ok()
+        .flatten()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn parent_handle(_window: &rune::WindowHandle) -> Option<isize> {
+    None
 }
 
 pub fn load_at(path: &Path) -> Option<GateConfig> {
@@ -182,12 +209,12 @@ pub fn configure_pin_at(path: &Path, pin: &str, confirm: &str) -> Result<GateCon
     Ok(config)
 }
 
-/// Bind the platform biometric gate. No secret is written to disk: the keystore
-/// entry itself is expected to be released by the OS after a successful match.
-pub fn configure_biometric_at(path: &Path) -> Result<GateConfig, &'static str> {
-    if !platform::available() || !platform::verify() {
-        return Err(FAILED_BIOMETRIC);
-    }
+/// Bind the platform gate after `platform_verify` returned true. No secret is written to
+/// disk: the keystore entry itself is expected to be released by the OS after a match.
+///
+/// Deliberately does not call the platform itself: the verification runs on a worker, so
+/// the UI thread keeps painting while the system prompt is up.
+pub fn bind_biometric_at(path: &Path) -> Result<GateConfig, &'static str> {
     let config = GateConfig {
         kind: GateKind::Biometric,
         salt: String::new(),
@@ -197,42 +224,34 @@ pub fn configure_biometric_at(path: &Path) -> Result<GateConfig, &'static str> {
     Ok(config)
 }
 
-/// Verify before releasing the keystore key. The match is exhaustive: a biometric
-/// configuration can never take the PIN branch, even if the PIN text box happens
-/// to contain something.
-pub fn verify(config: &GateConfig, pin: &str) -> Result<(), GateError> {
-    match config.kind {
-        GateKind::Biometric => {
-            if platform::verify() {
-                Ok(())
-            } else {
-                Err(GateError::Biometric)
-            }
-        }
-        GateKind::Pin => {
-            let salt_bytes = base64::engine::general_purpose::STANDARD
-                .decode(config.salt.as_bytes())
-                .map_err(|_| GateError::Pin)?;
-            let hash_bytes = base64::engine::general_purpose::STANDARD
-                .decode(config.hash.as_bytes())
-                .map_err(|_| GateError::Pin)?;
-            if salt_bytes.len() != 16 || hash_bytes.len() != 32 {
-                return Err(GateError::Pin);
-            }
-            let mut salt = [0u8; 16];
-            salt.copy_from_slice(&salt_bytes);
-            let mut candidate = pin_kek(pin, &salt);
-            let mut diff = 0u8;
-            for (a, b) in candidate.iter().zip(hash_bytes.iter()) {
-                diff |= a ^ b;
-            }
-            candidate.zeroize();
-            if diff == 0 {
-                Ok(())
-            } else {
-                Err(GateError::Pin)
-            }
-        }
+/// Verify a PIN gate before releasing the keystore key. The match is exhaustive: a
+/// biometric configuration has no PIN verifier and never takes this branch, even if the
+/// PIN box happens to contain something.
+pub fn verify_pin(config: &GateConfig, pin: &str) -> Result<(), GateError> {
+    if config.kind != GateKind::Pin {
+        return Err(GateError::Biometric);
+    }
+    let salt_bytes = base64::engine::general_purpose::STANDARD
+        .decode(config.salt.as_bytes())
+        .map_err(|_| GateError::Pin)?;
+    let hash_bytes = base64::engine::general_purpose::STANDARD
+        .decode(config.hash.as_bytes())
+        .map_err(|_| GateError::Pin)?;
+    if salt_bytes.len() != 16 || hash_bytes.len() != 32 {
+        return Err(GateError::Pin);
+    }
+    let mut salt = [0u8; 16];
+    salt.copy_from_slice(&salt_bytes);
+    let mut candidate = pin_kek(pin, &salt);
+    let mut diff = 0u8;
+    for (a, b) in candidate.iter().zip(hash_bytes.iter()) {
+        diff |= a ^ b;
+    }
+    candidate.zeroize();
+    if diff == 0 {
+        Ok(())
+    } else {
+        Err(GateError::Pin)
     }
 }
 
@@ -266,7 +285,7 @@ mod platform {
     }
 
     #[cfg(target_os = "linux")]
-    pub fn verify() -> bool {
+    pub fn verify(_parent: Option<isize>) -> bool {
         let user = std::env::var("USER").unwrap_or_default();
         if user.is_empty() {
             return false;
@@ -300,7 +319,7 @@ mod platform {
         target_os = "ios",
         target_os = "windows"
     )))]
-    pub fn verify() -> bool {
+    pub fn verify(_parent: Option<isize>) -> bool {
         false
     }
 
@@ -309,9 +328,10 @@ mod platform {
     /// call as unsafe.
     ///
     /// `evaluatePolicy` is asynchronous and its reply runs on a private framework queue (see
-    /// `LAContext.h`), so this wrapper blocks on a channel with a timeout. Blocking is
-    /// deliberate: the key must not be released before the OS answered, and the platform
-    /// system sheet is independent of the app's run loop, so it stays interactive.
+    /// `LAContext.h`), so this wrapper blocks on a channel with a timeout. It runs on the
+    /// gate worker, never the UI thread: the key must not be released before the OS answered,
+    /// and the system sheet is independent of the app's run loop, so it stays interactive
+    /// while the window keeps painting.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     #[allow(unsafe_code)]
     mod apple {
@@ -353,8 +373,8 @@ mod platform {
             }
         }
 
-        /// Show the system biometric sheet and wait for its verdict.
-        pub fn verify() -> bool {
+        /// Show the system biometric sheet and wait for its verdict (gate worker only).
+        pub fn verify(_parent: Option<isize>) -> bool {
             if !available() {
                 return false;
             }
@@ -388,35 +408,59 @@ mod platform {
     /// biometrics-only policy like `LAContext`, which is why the UI calls this "Windows
     /// Hello" rather than "biometrics".
     ///
+    /// Every call here runs on the gate worker, never the UI thread. `IAsyncOperation::join`
+    /// blocks the calling thread; on an STA, COM delivers the completion as a message to that
+    /// same thread, so joining on the UI thread deadlocked the window ("Not responding") and
+    /// the Hello sheet never completed. The worker enters an MTA apartment, where completions
+    /// arrive on a thread-pool thread. The prompt itself is raised with
+    /// `RequestVerificationForWindowAsync` and the app's HWND, because a desktop app that
+    /// calls the plain `RequestVerificationAsync` may see the sheet open behind its window.
+    ///
     /// Rune disables winit's drag and drop and therefore winit's OLE initialization, so the
     /// first WinRT call has to enter a COM apartment itself. This is an audited `unsafe`
-    /// island for `CoInitializeEx`/`CoUninitialize` only; the WinRT calls it wraps are safe.
+    /// island for `CoInitializeEx`/`CoUninitialize` and the interop call's raw HWND only;
+    /// the WinRT calls it wraps are safe.
     #[cfg(target_os = "windows")]
     #[allow(unsafe_code)]
     mod windows_hello {
-        use windows::core::HSTRING;
+        // Only the real (non-test) calls use these; the test stubs never touch the OS.
+        #[cfg(not(test))]
+        use windows::core::{factory, HSTRING};
+        #[cfg(not(test))]
         use windows::Security::Credentials::UI::{
             UserConsentVerificationResult, UserConsentVerifier, UserConsentVerifierAvailability,
         };
+        #[cfg(not(test))]
+        use windows::Win32::Foundation::HWND;
+        #[cfg(not(test))]
         use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+        #[cfg(not(test))]
         use windows::Win32::System::Com::{
-            CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+            CoInitializeEx, CoUninitialize, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED,
         };
+        #[cfg(not(test))]
+        use windows::Win32::System::WinRT::IUserConsentVerifierInterop;
+        #[cfg(not(test))]
+        use windows_future::IAsyncOperation;
 
         /// Balances the COM apartment this call entered, when it entered one.
+        #[cfg(not(test))]
         struct Apartment {
             uninit: bool,
         }
 
+        #[cfg(not(test))]
         impl Apartment {
             fn enter() -> Option<Self> {
-                // SAFETY: initializes COM on the calling thread only. `CoInitializeEx` is
-                // refcounted, so `S_FALSE` (already STA) still needs its matching
-                // `CoUninitialize`; `RPC_E_CHANGED_MODE` means another apartment is already
-                // active on this thread and must not be torn down here.
-                let hr = unsafe {
-                    CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
-                };
+                // SAFETY: initializes COM on the calling thread only. An MTA is what lets
+                // `IAsyncOperation::join` finish: completions are delivered on a
+                // thread-pool thread instead of being queued to a message loop that is
+                // blocked inside the wait. `CoInitializeEx` is refcounted, so `S_FALSE`
+                // (already in an apartment) still needs its matching `CoUninitialize`;
+                // `RPC_E_CHANGED_MODE` means another apartment is already active on this
+                // thread and must not be torn down here.
+                let hr =
+                    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED | COINIT_DISABLE_OLE1DDE) };
                 if hr.is_ok() {
                     Some(Self { uninit: true })
                 } else if hr == RPC_E_CHANGED_MODE {
@@ -427,6 +471,7 @@ mod platform {
             }
         }
 
+        #[cfg(not(test))]
         impl Drop for Apartment {
             fn drop(&mut self) {
                 if self.uninit {
@@ -455,15 +500,16 @@ mod platform {
         }
 
         #[cfg(test)]
-        pub fn verify() -> bool {
+        pub fn verify(_parent: Option<isize>) -> bool {
             false
         }
 
-        /// Show the system Hello prompt and wait for its verdict. Blocking is deliberate: the
-        /// key must not be released before the OS answered, and the system sheet is its own
-        /// process, so it stays interactive while this thread waits.
+        /// Show the system Hello prompt and wait for its verdict. Gate worker only: the UI
+        /// thread stays free to paint and to pump messages while this blocks. `parent` is
+        /// the app window's raw HWND, so the sheet is owned by the window; without it the
+        /// prompt can open behind the app.
         #[cfg(not(test))]
-        pub fn verify() -> bool {
+        pub fn verify(parent: Option<isize>) -> bool {
             if !available() {
                 return false;
             }
@@ -471,8 +517,37 @@ mod platform {
                 return false;
             };
             let reason = HSTRING::from(crate::i18n::t("gate.biometric_reason"));
-            UserConsentVerifier::RequestVerificationAsync(&reason)
-                .and_then(|op| op.join())
+            let operation = match parent.filter(|hwnd| *hwnd != 0) {
+                Some(raw) => {
+                    let Ok(interop) = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()
+                    else {
+                        return false;
+                    };
+                    let hwnd = HWND(raw as *mut core::ffi::c_void);
+                    // SAFETY: `hwnd` is this process's own live window, passed to the
+                    // interop interface the UserConsentVerifier runtime class implements;
+                    // the operation type is the one the interface documents.
+                    let Ok(operation) = (unsafe {
+                        interop.RequestVerificationForWindowAsync::<
+                            IAsyncOperation<UserConsentVerificationResult>,
+                        >(hwnd, &reason)
+                    }) else {
+                        return false;
+                    };
+                    operation
+                }
+                // Headless or an early call before the window exists: the plain static API
+                // still verifies, it just cannot promise prompt ownership.
+                None => {
+                    let Ok(operation) = UserConsentVerifier::RequestVerificationAsync(&reason)
+                    else {
+                        return false;
+                    };
+                    operation
+                }
+            };
+            operation
+                .join()
                 .is_ok_and(|result| result == UserConsentVerificationResult::Verified)
         }
     }
@@ -503,8 +578,8 @@ mod tests {
         let cfg = configure_pin_at(&path, pin, pin).unwrap();
         assert_eq!(cfg.kind, GateKind::Pin);
         let loaded = load_at(&path).unwrap();
-        assert_eq!(verify(&loaded, pin), Ok(()));
-        assert_eq!(verify(&loaded, "654321"), Err(GateError::Pin));
+        assert_eq!(verify_pin(&loaded, pin), Ok(()));
+        assert_eq!(verify_pin(&loaded, "654321"), Err(GateError::Pin));
         assert!(std::fs::read_to_string(&path).unwrap().find(pin).is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -530,7 +605,7 @@ mod tests {
         // Four characters, two of them non-ASCII: char count, not byte count.
         let cfg = configure_pin_at(&path, "密码12", "密码12").unwrap();
         assert_eq!(cfg.kind, GateKind::Pin);
-        assert_eq!(verify(&load_at(&path).unwrap(), "密码12"), Ok(()));
+        assert_eq!(verify_pin(&load_at(&path).unwrap(), "密码12"), Ok(()));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

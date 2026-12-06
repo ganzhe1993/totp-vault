@@ -67,6 +67,19 @@ pub enum SyncState {
     Conflict(usize),
 }
 
+/// Which action asked for the platform gate's system prompt (Windows Hello, Touch ID).
+/// The prompt runs on a worker, so the verdict lands later in `poll`; this tag makes only
+/// the action that started it consume the answer. One prompt at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GateJob {
+    /// Open the vault on the unlock screen.
+    Unlock,
+    /// First binding during gate setup.
+    Setup,
+    /// Replace a PIN gate with the platform gate from the change-PIN sheet.
+    Switch,
+}
+
 /// What a QR scan is for. The scan screen is shared by both entry points; the target
 /// decides how a decoded payload is interpreted once it lands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -540,6 +553,19 @@ pub struct State {
     /// biometric or a PIN before it will open a vault.
     pub gate_config: Option<crate::gate::GateConfig>,
     pub gate_path: PathBuf,
+    /// The action waiting on the platform prompt, or `None` when no prompt is up.
+    pub gate_job: Option<GateJob>,
+    /// Verdict of the running platform prompt. The prompt itself runs on a `Latest` worker
+    /// (the UI thread must never block in the OS API); `poll` takes the answer here.
+    pub gate_verdict: rune::Latest<bool>,
+    /// Whether the platform gate is enrolled. `None` until the startup probe lands, so
+    /// views never call the (platform, potentially async) availability check themselves.
+    pub platform_gate: Option<bool>,
+    /// Pending availability probe; taken in `poll`.
+    pub gate_probe: rune::Latest<bool>,
+    /// Native window handle for the system prompt's owner (Windows Hello). Captured in
+    /// `on_ready` from the live window; `None` on every other target.
+    pub gate_parent: Option<isize>,
     /// PIN was proved on this device and the user asked not to retype it. The
     /// marker lives in the OS keystore (keystore::REMEMBER_SLOT); this flag only
     /// mirrors the preference so the unlock screen can draw its checked box.
@@ -559,6 +585,10 @@ pub struct State {
     pub prefs_path: PathBuf,
     pub lang_open: bool,
     pub lock_open: bool,
+    /// Where the Settings list stood when the page was left, in points. A scroll viewport's
+    /// offset lives only as long as its node, so returning from a subpage (About, Trash,
+    /// Cloud, Backup) has to put the list back from state instead of starting at the top.
+    pub settings_scroll: rune::Live<f32>,
     pub sync: SyncState,
     /// Set when the vault opens or the cloud screen opens with credentials configured:
     /// one round is due. Consumed by `tick`, which is where time-driven work belongs.
@@ -703,12 +733,18 @@ impl State {
             remember_ready: false,
             gate_config,
             gate_path,
+            gate_job: None,
+            gate_verdict: rune::Latest::default(),
+            platform_gate: None,
+            gate_probe: rune::Latest::default(),
+            gate_parent: None,
             key_store: Arc::new(crate::keystore::OsKeyStore),
             set_pin_open: false,
             prefs,
             prefs_path,
             lang_open: false,
             lock_open: false,
+            settings_scroll: rune::Live::new(0.0),
             sync: SyncState::Idle,
             unlock_sync: false,
             edit_sync: false,
@@ -946,7 +982,136 @@ impl State {
         self.gate_config
             .as_ref()
             .map(|c| c.kind)
-            .unwrap_or_else(crate::gate::preferred_kind)
+            .unwrap_or_else(|| {
+                // Before the probe lands, and whenever Hello/sensors are absent, the PIN is
+                // the only gate. Nothing here may call the platform synchronously: this runs
+                // inside `view`.
+                if self.platform_gate_available() {
+                    crate::gate::GateKind::Biometric
+                } else {
+                    crate::gate::GateKind::Pin
+                }
+            })
+    }
+
+    /// True only after the startup probe confirmed an enrolled platform gate. Views read
+    /// this cached answer instead of asking the platform during a paint.
+    pub fn platform_gate_available(&self) -> bool {
+        self.platform_gate == Some(true)
+    }
+
+    /// Ask a worker whether this device has an enrolled platform gate. Called from
+    /// `on_ready` (and when the change-PIN sheet opens, so a Hello enrollment made while
+    /// the app runs is noticed); the answer lands through `poll`.
+    pub fn start_gate_probe(&mut self) {
+        self.gate_probe
+            .request((), |()| crate::gate::platform_available());
+    }
+
+    /// Land the availability probe. Returns true only when the answer changed.
+    pub fn take_gate_probe(&mut self) -> bool {
+        let Some(available) = self.gate_probe.take() else {
+            return false;
+        };
+        if self.platform_gate == Some(available) {
+            return false;
+        }
+        self.platform_gate = Some(available);
+        true
+    }
+
+    /// Start the OS prompt for `job` on a worker. Returns false when a prompt is already
+    /// up (a double click must not raise two sheets) or the executable is headless.
+    fn start_gate_prompt(&mut self, job: GateJob) -> bool {
+        if self.gate_job.is_some() {
+            return false;
+        }
+        self.gate_job = Some(job);
+        self.auth_error = None;
+        let parent = self.gate_parent;
+        self.gate_verdict
+            .request(parent, move |parent| crate::gate::platform_verify(parent));
+        true
+    }
+
+    /// Drop a running prompt. The worker may finish later; `Latest` then discards its
+    /// answer, so a lock can never be undone by a verification started before it.
+    fn cancel_gate_prompt(&mut self) {
+        self.gate_job = None;
+        self.gate_verdict.cancel();
+    }
+
+    /// Land the platform prompt's verdict and finish the action that asked for it. Called
+    /// from `poll` only, on the UI thread, after the OS answered. Every branch is explicit:
+    /// a biometric configuration can never fall through to the PIN verifier.
+    pub fn take_gate_verdict(&mut self, tx: &mut rune::Tx) -> bool {
+        let Some(verified) = self.gate_verdict.take() else {
+            return false;
+        };
+        let clock = tx.clock();
+        let changed = self.finish_gate_job(verified, clock);
+        if changed {
+            tx.instant();
+        }
+        changed
+    }
+
+    /// The verdict handler itself, split from `Latest::take` so a test can drive a job
+    /// without a real OS prompt.
+    pub(crate) fn finish_gate_job(&mut self, verified: bool, clock: f64) -> bool {
+        let Some(job) = self.gate_job.take() else {
+            return false;
+        };
+        match job {
+            GateJob::Unlock => {
+                if verified {
+                    let _ = self.unlock_from_keystore();
+                } else {
+                    self.auth_error = Some(crate::gate::FAILED_BIOMETRIC);
+                    crate::diag::warn("gate/verify", crate::gate::FAILED_BIOMETRIC);
+                }
+            }
+            GateJob::Setup => {
+                if verified {
+                    match crate::gate::bind_biometric_at(&self.gate_path) {
+                        Ok(config) => {
+                            self.gate_config = Some(config);
+                            self.auth_error = None;
+                            self.enforce_lock_policy();
+                            self.save_prefs();
+                            // The binding is what allows first run to create the vault; a
+                            // later re-bind (config missing, vault present) does not.
+                            if self.creating {
+                                let _ = self.create_vault();
+                            }
+                        }
+                        Err(e) => self.auth_error = Some(e),
+                    }
+                } else {
+                    self.auth_error = Some(crate::gate::FAILED_BIOMETRIC);
+                }
+            }
+            GateJob::Switch => {
+                if verified {
+                    match crate::gate::bind_biometric_at(&self.gate_path) {
+                        Ok(config) => {
+                            self.gate_config = Some(config);
+                            self.auth_error = None;
+                            // The marker proved only the old PIN; the new gate has no PIN.
+                            self.forget_remembered_pin();
+                            self.enforce_lock_policy();
+                            self.save_prefs();
+                            self.show_toast(crate::i18n::t(crate::gate::CHANGED_BIOMETRIC), clock);
+                            self.close_pin_sheet();
+                        }
+                        Err(e) => self.auth_error = Some(e),
+                    }
+                } else {
+                    self.auth_error = Some(crate::gate::FAILED_BIOMETRIC);
+                }
+            }
+        }
+        true
     }
 
     /// Bind the PIN during first run. The vault is not created until this succeeds.
@@ -972,47 +1137,21 @@ impl State {
         }
     }
 
-    /// Switch an existing PIN gate to the platform biometric after this device has
-    /// one available. The biometric must prove itself before the config is replaced,
-    /// and the PIN remember marker is dropped because it proved only the old PIN.
+    /// Switch an existing PIN gate to the platform gate after this device has one
+    /// available. The OS must prove the user first; the config is replaced and the PIN
+    /// remember marker dropped only when the verdict lands in `take_gate_verdict`.
     pub fn upgrade_gate_to_biometric(&mut self) -> bool {
-        if self.gate_kind() != crate::gate::GateKind::Pin
-            || crate::gate::preferred_kind() != crate::gate::GateKind::Biometric
-        {
+        if self.gate_kind() != crate::gate::GateKind::Pin || !self.platform_gate_available() {
             self.auth_error = Some(crate::gate::FAILED_BIOMETRIC);
             return false;
         }
-        match crate::gate::configure_biometric_at(&self.gate_path) {
-            Ok(config) => {
-                self.gate_config = Some(config);
-                self.auth_error = None;
-                self.forget_remembered_pin();
-                self.enforce_lock_policy();
-                self.save_prefs();
-                true
-            }
-            Err(e) => {
-                self.auth_error = Some(e);
-                false
-            }
-        }
+        self.start_gate_prompt(GateJob::Switch)
     }
 
-    /// Bind the platform biometric during first run, with no PIN fallback afterwards.
+    /// Bind the platform gate during first run, with no PIN fallback afterwards. The prompt
+    /// is the OS's; the config is written when the verdict lands in `take_gate_verdict`.
     pub fn setup_biometric(&mut self) -> bool {
-        match crate::gate::configure_biometric_at(&self.gate_path) {
-            Ok(config) => {
-                self.gate_config = Some(config);
-                self.auth_error = None;
-                self.enforce_lock_policy();
-                self.save_prefs();
-                true
-            }
-            Err(e) => {
-                self.auth_error = Some(e);
-                false
-            }
-        }
+        self.start_gate_prompt(GateJob::Setup)
     }
 
     /// Open the change-PIN sheet with three empty fields. Starting from empty is
@@ -1024,6 +1163,9 @@ impl State {
         self.gate_confirm = TextEdit::new("");
         self.auth_error = None;
         self.set_pin_open = true;
+        // Enrollment can change while the app runs; the switch row must not stay hidden
+        // (or offered) from a stale startup answer. The probe is off-thread either way.
+        self.start_gate_probe();
     }
 
     pub fn close_pin_sheet(&mut self) {
@@ -1050,7 +1192,7 @@ impl State {
             self.auth_error = Some("gate.biometric_note");
             return false;
         }
-        if crate::gate::verify(&config, &self.gate_current.text).is_err() {
+        if crate::gate::verify_pin(&config, &self.gate_current.text).is_err() {
             self.auth_error = Some("gate.pin_error");
             return false;
         }
@@ -1126,6 +1268,11 @@ impl State {
             self.auth_error = Some("gate.setup_required");
             return false;
         };
+        if config.kind == crate::gate::GateKind::Biometric {
+            // The OS owns this prompt and it runs off the UI thread. The vault opens when
+            // the verdict lands in `poll`, never here, so the window keeps painting.
+            return self.start_gate_prompt(GateJob::Unlock);
+        }
         // A typed PIN always wins. An empty field with the remember box ticked means
         // this device already proved the PIN: the marker in the OS keystore stands in
         // for it. Biometric gates never take this branch (there is no PIN fallback).
@@ -1148,7 +1295,7 @@ impl State {
                     return false;
                 }
             }
-        } else if let Err(e) = crate::gate::verify(&config, &typed) {
+        } else if let Err(e) = crate::gate::verify_pin(&config, &typed) {
             self.auth_error = Some(e.i18n_key());
             crate::diag::warn("gate/verify", e.i18n_key());
             return false;
@@ -1846,6 +1993,8 @@ impl State {
 
     pub fn lock(&mut self) {
         self.stop_scan();
+        // A prompt started before the lock must never release the key after it.
+        self.cancel_gate_prompt();
         if let Some(v) = &mut self.vault {
             v.lock();
         }

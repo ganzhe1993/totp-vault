@@ -145,10 +145,18 @@ block2 = "0.6"
 keyring = { version = "4.2", default-features = false, features = ["v1", "windows-native-keyring-store"] }
 # Windows Hello: the OS-owned consent prompt (WinRT `UserConsentVerifier`). Windows decides
 # which Hello method to ask for (face, fingerprint, security key or the Hello PIN); the app
-# only receives a verdict and never sees the credential. `Win32_System_Com` is here solely so
-# the gate can enter a COM apartment before its first WinRT call: Rune disables winit's drag
-# and drop, which is what would otherwise call `OleInitialize` on the UI thread.
-windows = { version = "0.62", features = ["Security_Credentials_UI", "Win32_System_Com"] }
+# only receives a verdict and never sees the credential. `Win32_System_Com` lets the gate
+# worker enter an MTA apartment before its WinRT calls (Rune disables winit's drag and drop,
+# which is what would otherwise call `OleInitialize`), `Win32_System_WinRT` supplies
+# `IUserConsentVerifierInterop` so the prompt is owned by the app window, and
+# `windows-future` supplies the `IAsyncOperation` type it returns.
+windows = { version = "0.62", features = [
+    "Security_Credentials_UI",
+    "Win32_System_Com",
+    "Win32_System_WinRT",
+    "Win32_Foundation",
+] }
+windows-future = "0.3"
 
 # Cargo does not inherit [patch.crates-io] from dependencies; keep these on the same
 # GitHub checkout and rev as `rune` (see the dependency comment above).

@@ -262,19 +262,22 @@ fn set_pin_sheet(t: &AppTheme, k: &rune_kit::Kit, s: &State, vw: f32) -> El {
         // A device that gained Touch ID / Face ID since the PIN was bound can move
         // to the stronger gate here.
         // The biometric must match once before the PIN config is replaced.
-        if crate::gate::preferred_kind() == crate::gate::GateKind::Biometric {
-            panel = panel.child(crate::ui::secondary_tx(
-                t,
-                None,
-                i18n::t(crate::gate::SWITCH_BIOMETRIC),
-                "pin/switch-biometric",
-                |s: &mut State, tx: &mut rune::Tx| {
-                    if s.upgrade_gate_to_biometric() {
-                        s.show_toast(i18n::t(crate::gate::CHANGED_BIOMETRIC), tx.clock());
-                        s.close_pin_sheet();
-                    }
-                },
-            ));
+        if s.platform_gate_available() {
+            panel = panel.child(
+                crate::ui::secondary_tx(
+                    t,
+                    None,
+                    i18n::t(crate::gate::SWITCH_BIOMETRIC),
+                    "pin/switch-biometric",
+                    // The OS prompt runs on a worker: this only starts it. The sheet closes
+                    // and the toast appears when the verdict lands in `poll`.
+                    |s: &mut State, _tx: &mut rune::Tx| {
+                        s.upgrade_gate_to_biometric();
+                    },
+                )
+                // A second press while the system sheet is up must not raise another one.
+                .disabled(s.gate_job.is_some()),
+            );
         }
         panel = panel
             .child(

@@ -81,7 +81,7 @@ fn setup(s: &State, t: &AppTheme, k: &Kit, first_run: bool) -> El {
                 .color(t.muted)
                 .wrap(),
         )];
-    if crate::gate::preferred_kind() == GateKind::Biometric {
+    if s.platform_gate_available() {
         // No PIN is offered on a biometric device: that would be the downgrade
         // path the user explicitly asked us to remove.
         items.push(
@@ -107,13 +107,19 @@ fn setup(s: &State, t: &AppTheme, k: &Kit, first_run: bool) -> El {
         i18n::t("gate.setup_submit")
     };
     // Enter confirms from inside either PIN field, as clicking the button does.
-    let footer = if crate::gate::preferred_kind() == GateKind::Biometric {
+    let footer = if s.platform_gate_available() {
         vec![
-            ui::primary(t, submit_label, submit_key, true, move |s: &mut State| {
-                if s.setup_biometric() && first_run {
-                    let _ = s.create_vault();
-                }
-            })
+            // The system prompt runs on a worker; the vault is created in `poll` when
+            // the OS answers, so the button only starts the prompt.
+            ui::primary(
+                t,
+                submit_label,
+                submit_key,
+                s.gate_job.is_none(),
+                |s: &mut State| {
+                    s.setup_biometric();
+                },
+            )
             .default_button(),
         ]
     } else {
@@ -260,7 +266,7 @@ pub fn unlock(s: &State, t: &AppTheme, k: &Kit) -> El {
             t,
             i18n::t(crate::gate::USE_BIOMETRIC),
             "gate/unlock",
-            true,
+            s.gate_job.is_none(),
             |s: &mut State| {
                 let _ = s.unlock_with_gate();
             },

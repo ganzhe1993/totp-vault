@@ -23,14 +23,20 @@
 Apple 实现要点：
 - 只用生物识别策略，不请求 `DeviceOwnerAuthentication`，因此系统不会弹「使用密码」降级按钮。
 - 系统拥有传感器和弹窗（`LocalAuthentication.framework`），应用只拿到 `BOOL`；人脸/指纹数据不进入进程、日志或文件。
-- `evaluatePolicy` 的回调在框架私有队列执行，`gate::verify` 用带 90 秒超时的通道等待；超时会 `invalidate` 取消弹窗并失败关闭。
+- `evaluatePolicy` 的回调在框架私有队列执行，平台验证在门禁工作线程上用带 90 秒超时的通道等待；超时会 `invalidate` 取消弹窗并失败关闭。UI 线程不等待系统弹窗。
 - iOS 必须在 `Info.plist` 带 `NSFaceIDUsageDescription`（`scripts/编译为苹果手机版本.command` 已写入）；macOS 的 Touch ID 由签名后的 `.app` 使用，无需额外 entitlement。
 - 无 Touch ID 的 Mac（Mac mini / Mac Pro / 无 Touch ID 键盘的 iMac）与未录入 Face ID/Touch ID 的设备会正常落到 PIN 门禁。
 
 Windows 实现要点：
 - 使用 WinRT `Windows.Security.Credentials.UI.UserConsentVerifier`：`CheckAvailabilityAsync` 判断
-  系统是否已配置 Hello，`RequestVerificationAsync` 弹出系统验证；应用只收到
-  `UserConsentVerificationResult`，不接触人脸、指纹或 PIN 数据。
+  系统是否已配置 Hello，`IUserConsentVerifierInterop::RequestVerificationForWindowAsync` 以应用
+  自己的 HWND 为宿主弹出系统验证（桌面应用用普通 `RequestVerificationAsync` 可能把弹窗
+  留在主窗口后面）；应用只收到 `UserConsentVerificationResult`，不接触人脸、指纹或 PIN 数据。
+- 检查与验证都在门禁工作线程（`Latest`）上执行，弹窗结论经 `poll` 回到 UI 线程；视图只读
+  `platform_gate` 缓存，绝不在绘制时调用平台 API。不能在 UI 线程上 `IAsyncOperation::join`：
+  该等待不泵消息，STA 的完成回调投递到同一个被阻塞的线程，界面会卡成「未响应」。
+- 工作线程进入 MTA（`COINIT_MULTITHREADED`），完成回调走线程池而不是消息循环；`join` 因此
+  不会自锁。
 - 只有 `Verified` 放行；`Canceled`、`RetriesExhausted`、`DeviceNotPresent`、
   `NotConfiguredForUser`、`DisabledByPolicy`、`DeviceBusy` 都失败关闭，不回落应用 PIN。
 - Hello 的验证方式由系统决定，可能是 face、指纹、安全密钥或 Hello PIN；应用无法只请求
