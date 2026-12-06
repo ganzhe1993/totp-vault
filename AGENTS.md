@@ -52,7 +52,8 @@ The app is a library so the same code compiles as the Android `cdylib`; `main.rs
 `start()`, and `android_jni` exports the `JNI_OnLoad` that hands the VM to Rune's host and to
 Android's credential store. Unsafe code is denied crate-wide except the audited islands:
 `android_jni`, `ios_host`, the iOS AVFoundation bridge in `camera::platform`, and the
-LocalAuthentication calls in `gate::platform::apple` (objc2 methods are unsafe by construction).
+LocalAuthentication calls in `gate::platform::apple` (objc2 methods are unsafe by construction) and
+`CoInitializeEx`/`CoUninitialize` in `gate::platform::windows_hello`.
 
 Keep iterated code in `src/view.rs` / `src/ui/`. Signature, struct, static, import, trait-impl
 and dependency edits force a restart; function bodies patch live.
@@ -150,7 +151,9 @@ right.
   only disables the idle timer, never the gate.
 - **A bound biometric has no PIN fallback.** If the device has one, a sensor/API failure refuses
   to open; a wrong PIN changes nothing and releases no key. Every cold start and every idle
-  unlock re-verifies.
+  unlock re-verifies. Windows Hello is the platform gate on Windows: the OS may ask for the
+  Hello PIN (a Hello factor, not the app PIN), but the app never offers its own PIN after Hello
+  is bound.
 - **A phone biometric gate locks immediately.** On iOS/Android, enabling biometric unlock fixes
   the auto-lock policy to "immediately" and Settings hides the auto-lock row entirely: the vault
   locks when the window leaves the screen (the app goes to the background), not after an idle
@@ -177,8 +180,10 @@ right.
   "verified" must come from the real state machine; a scene or snapshot is a fixture, not proof.
 - **Only wired capabilities are claimed.** macOS and iOS use a live AVFoundation camera
   (nokhwa and objc2 respectively); Android still uses the image path. Apple biometrics come
-  from LocalAuthentication on macOS/iOS, while Android BiometricPrompt and Windows Hello still
-  fall back to PIN. Don't advertise a target feature that has no code path.
+  from LocalAuthentication on macOS/iOS, Windows uses Windows Hello through
+  `UserConsentVerifier` (face, fingerprint, security key or the Hello PIN — the OS chooses),
+  and Android BiometricPrompt still falls back to PIN. Don't advertise a target feature that
+  has no code path.
 
 ## Localisation
 

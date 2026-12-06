@@ -9,7 +9,7 @@ src/model.rs     状态、Entry、HLC、持久化、门禁/改 PIN、设置写�
 src/cloud.rs     SyncTransport 的 D1 实现、凭据加密、一轮同步、错误分类
 src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端生物门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID
 src/keystore.rs  vault_key 的唯一持久位置：平台系统钥匙串（可注入测试实现）；「记住 PIN」标记也在这里的独立 slot
-src/gate.rs      打开门禁：生物识别优先、否则 4–12 位 PIN；绑定后禁止降级（Linux=fprintd，macOS/iOS=LocalAuthentication）
+src/gate.rs      打开门禁：平台验证优先、否则 4–12 位 PIN；绑定后禁止降级（Linux=fprintd，macOS/iOS=LocalAuthentication，Windows=Windows Hello）
 docs/PLATFORM-AUTH.md 各平台生物识别 API 的接入边界
 src/diag.rs      上限 256 KiB 的诊断日志，导入/同步/备份/写入失败留痕
 src/theme.rs     双主题与 rune-kit 调色

@@ -17,8 +17,9 @@ use zeroize::{Zeroize, Zeroizing};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GateKind {
-    /// Platform face/fingerprint API (Face ID, Android BiometricPrompt, Windows Hello,
-    /// fprintd on Linux). No PIN fallback is ever attempted for this kind.
+    /// Platform consent API: Face ID/Touch ID, fprintd, Windows Hello (which may ask for the
+    /// Hello PIN) and, once wired, Android BiometricPrompt. No app-PIN fallback is ever
+    /// attempted for this kind.
     Biometric,
     /// Local PIN, 4–12 characters of any kind. Used only when no biometric is enrolled.
     Pin,

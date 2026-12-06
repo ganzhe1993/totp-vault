@@ -8,11 +8,13 @@
 | 目标 | 生物识别 | 未接时的行为 |
 |---|---|---|
 | Linux | fprintd（`fprintd-list` / `fprintd-verify`），已录入指纹才算可用 | — |
-| Windows | Windows Hello 未接 | PIN 门禁（4–12 字符，Argon2id） |
+| Windows | Windows Hello（WinRT `UserConsentVerifier`），系统已配置 Hello 才算可用；face / 指纹 / 安全密钥 / Hello PIN 由系统决定 | PIN 门禁（4–12 字符，Argon2id） |
 | macOS / iOS | LocalAuthentication（`LAContext`，仅 `DeviceOwnerAuthenticationWithBiometrics`）：macOS 为 Touch ID，iOS 为 Face ID / Touch ID；未录入或 API 不可用才算没有 | PIN 门禁 |
 | Android | BiometricPrompt 未接 | PIN 门禁 |
 
-规则：一旦绑定生物识别，就没有 PIN 降级；传感器或 API 失败直接拒绝打开。
+规则：一旦绑定生物识别，就没有 PIN 降级；传感器或 API 失败直接拒绝打开。Windows Hello
+由系统选择验证方式，可能要求 Hello PIN——它是 Hello 的一个因素，不是应用的 Argon2 PIN；
+绑定 Hello 后应用仍然不提供自己的 PIN 入口。
 移动端（iOS/Android）绑定生物识别后，自动锁定固定为「立即」，设置页隐藏整个自动锁定栏：
 窗口离开屏幕（应用进入后台）立即锁定；回到前台并重新获得焦点时自动发起一次生物识别，
 不需要点解锁按钮；PIN 门禁仍使用可选的闲置时长。
@@ -24,6 +26,20 @@ Apple 实现要点：
 - `evaluatePolicy` 的回调在框架私有队列执行，`gate::verify` 用带 90 秒超时的通道等待；超时会 `invalidate` 取消弹窗并失败关闭。
 - iOS 必须在 `Info.plist` 带 `NSFaceIDUsageDescription`（`scripts/编译为苹果手机版本.command` 已写入）；macOS 的 Touch ID 由签名后的 `.app` 使用，无需额外 entitlement。
 - 无 Touch ID 的 Mac（Mac mini / Mac Pro / 无 Touch ID 键盘的 iMac）与未录入 Face ID/Touch ID 的设备会正常落到 PIN 门禁。
+
+Windows 实现要点：
+- 使用 WinRT `Windows.Security.Credentials.UI.UserConsentVerifier`：`CheckAvailabilityAsync` 判断
+  系统是否已配置 Hello，`RequestVerificationAsync` 弹出系统验证；应用只收到
+  `UserConsentVerificationResult`，不接触人脸、指纹或 PIN 数据。
+- 只有 `Verified` 放行；`Canceled`、`RetriesExhausted`、`DeviceNotPresent`、
+  `NotConfiguredForUser`、`DisabledByPolicy`、`DeviceBusy` 都失败关闭，不回落应用 PIN。
+- Hello 的验证方式由系统决定，可能是 face、指纹、安全密钥或 Hello PIN；应用无法只请求
+  生物识别。设置页和首次运行页因此使用「Windows Hello」而不是「生物识别」文案。
+- Rune 关闭了 winit 的拖放，也就没有 winit 在 UI 线程上的 `OleInitialize`；因此
+  `gate::platform::windows_hello` 在第一次 WinRT 调用前自己 `CoInitializeEx`，并用 `Drop`
+  平衡 `CoUninitialize`。这是 `SECURITY.md` 所列审计过的 `unsafe` 小岛之一。
+- `cfg(test)` 下 `available()` 固定为 `false`：测试机即使配置了 Hello，首次运行测试仍绑定
+  PIN，不会弹系统验证或改绑门禁。
 
 ## 数据密钥
 
