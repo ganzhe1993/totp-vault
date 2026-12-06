@@ -30,7 +30,7 @@ crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退
 
 ## 数据流
 
-打开 → `gate::verify`（生物识别优先，无传感器时 4–12 位 PIN，生物识别绑定后无 PIN 降级）→ `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`（勾选「记住 PIN」且钥匙串里有随机标记时，空 PIN 可用该标记跳过 verify；标记在改 PIN/取消勾选时删除） → `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先绑定门禁，再随机生成 `vault_key` 写入系统钥匙串并建库；口令与口令 KDF 已从文件、备份、同步 meta 中全部删除。
+打开 → 门禁验证：PIN 走 `gate::verify_pin`（4–12 位，Argon2id），Windows Hello / Touch ID 走 `gate::platform_verify`，在门禁工作线程上等待系统弹窗、经 `Latest` + `poll` 落回（生物识别绑定后无 PIN 降级）→ `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`（勾选「记住 PIN」且钥匙串里有随机标记时，空 PIN 可用该标记跳过 verify；标记在改 PIN/取消勾选时删除） → `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先绑定门禁，再随机生成 `vault_key` 写入系统钥匙串并建库；口令与口令 KDF 已从文件、备份、同步 meta 中全部删除。
 编辑 → entry.dirty=true → `persist()` 用 `vault.encrypt()` 生成新的 per-record nonce/ct 与 HLC（载荷密钥编译在应用内，任何安装都能解，换设备只填 token 即可同步）→ 临时文件 + fsync + rename。
 同步 → `local_rows` 复用本地 ciphertext → `sync_round` pull/merge/push → `sync_once` 把胜出行写回 Entry。整轮在 `rune::Latest` 工作线程上跑，`poll` 里落回状态；阶段通过 `cloud::Progress` 的原子发布给 UI，收尾写一行带分阶段耗时的 `diag::info`。
 账号转移 → 两条明文分支：本应用格式 `vault::transfer`（每码 ≤8 个完整 `PlainRecord`，JSON/base64url，单张即可导入）与 Google 兼容 `totp::build_migration_export`（`otpauth-migration`，每码 ≤10 个账号）→ 二维码逐张手动翻页，**不写任何文件、不加密**。添加账号页的扫码/图片/截图入口自动区分两种转移码与单个 `otpauth://` URI。
