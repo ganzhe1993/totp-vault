@@ -156,7 +156,7 @@ windows = { version = "0.62", features = [
     "Win32_System_WinRT",
     "Win32_Foundation",
 ] }
-windows-future = "0.3"
+windows-future = "0.101"
 
 # Cargo does not inherit [patch.crates-io] from dependencies; keep these on the same
 # GitHub checkout and rev as `rune` (see the dependency comment above).
