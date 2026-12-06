@@ -17,7 +17,7 @@ cargo run -- --snap out.png --scene codes --settle --scale 2
 
 `./脚本工具/双端-启动.command` 同时打开 macOS 原生窗口和 iOS 模拟器（默认用已启动的那台，没有就启动第一个可用 iPhone），用来对照同一份改动在两端的效果；加 `--watch` 保存即重建并重开两端，`--build-only` 只出产物。重开窗口同样要过门禁。
 
-`rune dev` 可热补丁 `src/view.rs` 与 `src/ui/**/*.rs`（需先安装 rune CLI）。Rune 框架从 GitHub 的固定 rev 拉取（见 `Cargo.toml`），`rune`、`rune-kit` 与所有 `[patch.crates-io]` 共用同一个 rev。
+`rune dev` 可热补丁 `src/view.rs` 与 `src/ui/**/*.rs`（需先安装 rune CLI）。Rune 框架直接编译同级检出 `../rune`（见 `Cargo.toml`）：`rune`、`rune-kit` 与所有 `[patch.crates-io]` 都指向那棵树，没有 rev 可锁；用户目录里的 `files\scripts\refresh-rune.ps1` 每五小时 fast-forward 它的 `dev` 分支。
 
 ## 打包与图标
 
@@ -33,7 +33,7 @@ cargo run -- --snap out.png --scene codes --settle --scale 2
 
 ### GitHub Actions
 
-`.github/workflows/build.yml` 每次推送与 PR 都会跑：桌面三平台（Linux / Windows / macOS）的格式化、测试、clippy 与 release 构建；安卓 arm64 APK（`脚本工具/安卓-启动.sh --release`）；iOS 真机 `.app`（`--unsigned`，额外跑一遍带 actool 图标与 Info.plist 的打包流程）。供应链作业跑 `cargo audit`、`cargo deny`（策略见 `deny.toml`：许可证白名单、只允许 crates.io 与固定 rev 的 Rune 仓库）与 `cargo geiger`。
+`.github/workflows/build.yml` 每次推送与 PR 都会跑：桌面三平台（Linux / Windows / macOS）的格式化、测试、clippy 与 release 构建；安卓 arm64 APK（`脚本工具/安卓-启动.sh --release`）；iOS 真机 `.app`（`--unsigned`，额外跑一遍带 actool 图标与 Info.plist 的打包流程）。供应链作业跑 `cargo audit`、`cargo deny`（策略见 `deny.toml`：许可证白名单、只允许 crates.io；Rune 已是 `../rune` 路径依赖，不是 git 源）与 `cargo geiger`。
 
 推送 `main` 或 `v*` 标签时，`release` 作业用 `scripts/package_release.py` 汇总所有产物：桌面二进制打成 `.tar.gz` / `.zip` 并附 `LICENSE`、`README.md`、`SECURITY.md`；手机产物原样上传（`totp-vault-Android-arm64.apk`、`totp-vault-iOS-arm64.ipa`）；`SHA256SUMS` 覆盖每一个文件。CI 没有 Apple 签名身份，所以 iOS 的 `.ipa` 未签名，安装前要用 Xcode 或重签工具签一次。安卓若在仓库 secret 里配置 `ANDROID_KEYSTORE_BASE64`（keystore 的 base64）与 `ANDROID_KEYSTORE_PASS` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASS`，就用这把固定密钥签名，升级可直接覆盖安装；不配置则用一次性调试密钥，只能全新安装。
 

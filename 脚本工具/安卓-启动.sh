@@ -87,20 +87,24 @@ export "RANLIB_${TARGET_ENV}=$RANLIB_PATH"
 export "CARGO_TARGET_${TARGET_UPPER}_LINKER=$CC_PATH"
 
 # The Kotlin host is Rune's, not copied into this repo: it is the same Activity/View the
-# Rune examples ship. Rune is a git dependency, so cargo caches the pinned checkout under
-# ~/.cargo/git; `cargo metadata` reports where the locked `rune` package lives.
+# Rune examples ship. Rune is a path dependency on ../rune, so `cargo metadata` reports that
+# checkout directly; RUNE_DIR still overrides it for a temporary experiment.
 if [ -n "${RUNE_DIR:-}" ]; then
   RUNE_CRATE="$RUNE_DIR/crates/rune"
 else
   RUNE_CRATE="$(cargo metadata --format-version 1 --manifest-path "$ROOT/Cargo.toml" \
-    | python3 -c 'import json,sys
+    | python3 -c 'import json,os,sys
 for p in json.load(sys.stdin)["packages"]:
-    if p["name"] == "rune" and (p.get("source") or "").startswith("git+https"):
-        print(p["manifest_path"][: -len("/Cargo.toml")])
+    if p["name"] == "rune":
+        print(os.path.dirname(p["manifest_path"]))
         break')"
 fi
+# Git Bash reports the Windows path (D:\web\rune\...); the tests below want the MSYS form.
+case "${RUNE_CRATE:-}" in
+  ?:*) command -v cygpath >/dev/null 2>&1 && RUNE_CRATE="$(cygpath -u "$RUNE_CRATE")" ;;
+esac
 if [ -z "${RUNE_CRATE:-}" ] || [ ! -d "$RUNE_CRATE/android/src/main/java/dev/rune" ]; then
-  echo "Rune Kotlin host not found (git checkout missing?). Run: cargo fetch" >&2
+  echo "Rune Kotlin host not found under ${RUNE_CRATE:-<unresolved>} (is ../rune checked out?)" >&2
   exit 1
 fi
 

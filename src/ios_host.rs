@@ -1,7 +1,7 @@
 //! iOS host: a scene-lifecycle UIKit shell for the standalone Rune app.
 //!
 //! iOS 26+ refuses apps linked against the current SDK that still use the legacy app-delegate
-//! lifecycle. Rune's pinned host registers a scene delegate but does not declare
+//! lifecycle. Rune's iOS host registers a scene delegate but does not declare
 //! `UIWindowSceneDelegate` conformance, and its app delegate claims the pending app before
 //! the scene connects, so this app supplies the two small delegates itself and embeds the
 //! Rune view through the public `rune::ios::view_app` entry point.

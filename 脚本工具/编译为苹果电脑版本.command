@@ -58,7 +58,7 @@ done
 [ "$(uname -s)" = Darwin ] || die "编译为苹果电脑版本.command 只能在 macOS 上运行。"
 command -v cargo >/dev/null 2>&1 || die "未找到 cargo，请先安装 Rust 工具链：https://rustup.rs"
 [ -f "$ROOT/Cargo.toml" ] || die "脚本的上一级目录不是 totp-vault 项目根目录。"
-# Rune 从 GitHub 拉取（Cargo.toml 固定 rev），无需本地检出；首次构建 cargo 会自行 clone。
+# Rune 是 Cargo.toml 里的路径依赖（同级 ../rune），没有要拉取的 rev，也不用准备本地检出。
 [ -f "$ICON" ] || die "缺少应用图标：$ICON"
 
 VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)"

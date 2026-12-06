@@ -11,7 +11,7 @@
 #   ./脚本工具/编译为乌班图版本.sh --check         打包前先跑 cargo check --all-targets + cargo test --workspace
 #   ./脚本工具/编译为乌班图版本.sh --fast          关掉 LTO 并放宽 codegen-units，构建更快、体积略大
 #
-# 依赖：Rust 工具链（cargo）、dpkg-deb。Rune 框架从 GitHub 拉取（Cargo.toml 里固定 rev）。
+# 依赖：Rust 工具链（cargo）、dpkg-deb，以及同级的 Rune 检出 ../rune（Cargo.toml 里的路径依赖）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -68,7 +68,7 @@ fi
 # ---- 前置检查 ----
 command -v cargo >/dev/null 2>&1 || die "未找到 cargo，请先安装 Rust 工具链：https://rustup.rs"
 [ -f "$ROOT/Cargo.toml" ] || die "脚本的上一级目录不是 totp-vault 项目根目录。"
-# Rune 从 GitHub 拉取（Cargo.toml 固定 rev），无需本地检出；首次构建 cargo 会自行 clone。
+# Rune 是 Cargo.toml 里的路径依赖（同级 ../rune），没有要拉取的 rev，也不用准备本地检出。
 if [ "$BUILD_DEB" -eq 1 ] && ! command -v dpkg-deb >/dev/null 2>&1; then
     warn "未找到 dpkg-deb，跳过 .deb 打包。"
     BUILD_DEB=0

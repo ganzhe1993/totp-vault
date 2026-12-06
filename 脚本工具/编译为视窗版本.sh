@@ -18,7 +18,7 @@
 #
 # 依赖：Windows 上的 Git Bash 或 MSYS2、Rust 工具链（MSVC 目标）、
 #       Visual Studio Build Tools 的「使用 C++ 的桌面开发」组件（提供 link.exe）。
-#       首次构建会从 GitHub 拉取固定 rev 的 Rune（约 90 MB），之后走 Cargo 缓存。
+#       需要同级的 Rune 检出 ../rune（Cargo.toml 里的路径依赖），构建不会联网拉取框架。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

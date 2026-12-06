@@ -62,7 +62,7 @@ done
 # ---- 前置检查 ----
 command -v cargo >/dev/null 2>&1 || die "未找到 cargo，请先安装 Rust 工具链。"
 [ -f "$ROOT/Cargo.toml" ] || die "脚本的上一级目录不是 totp-vault 项目根目录。"
-# Rune 从 GitHub 拉取（Cargo.toml 固定 rev），无需本地检出；首次构建 cargo 会自行 clone。
+# Rune 是 Cargo.toml 里的路径依赖（同级 ../rune），没有要拉取的 rev，也不用准备本地检出。
 
 target_dir="${CARGO_TARGET_DIR:-$ROOT/target}"
 bin="$target_dir/$profile/$APP"
