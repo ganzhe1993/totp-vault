@@ -1,0 +1,9 @@
+# Keep the whole tree LF so payload bytes, snapshots and the Windows CI
+# checkout hash the same. Binary assets are listed explicitly.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.otf binary
+*.ttf binary

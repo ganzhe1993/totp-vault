@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.totpvault.app"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="35" />
+
+    <!-- Cloudflare D1 sync is opt-in, but the app is useless without the permission once it is
+         configured, so it is declared up front. No other permission is requested: no camera
+         (Android uses the image path), no storage, no location. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="TOTP Vault"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:hasCode="true">
+        <activity
+            android:name="dev.rune.RuneActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustNothing"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|density">
+            <meta-data
+                android:name="dev.rune.lib_name"
+                android:value="totp_vault" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="dev.rune.RuneClipboardProvider"
+            android:authorities="dev.totpvault.app.rune.clipboard"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

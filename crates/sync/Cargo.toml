@@ -1,0 +1,9 @@
+[package]
+name = "totpvault-sync"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"

@@ -1,0 +1,170 @@
+[package]
+name = "totp-vault"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Private, offline-first TOTP authenticator with optional encrypted D1 sync"
+
+[workspace]
+members = [
+    "crates/totp",
+    "crates/vault",
+    "crates/qrimg",
+    "crates/d1",
+    "crates/sync",
+]
+resolver = "2"
+
+# The app itself is a library so Android can load it as a `cdylib` (see `rune::android_main!`
+# in `src/lib.rs`); `src/main.rs` is the desktop binary that calls the same entry point.
+[lib]
+name = "totp_vault"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "totp-vault"
+path = "src/main.rs"
+
+[features]
+hot = ["rune/hot"]
+
+# Windows exe 的图标与版本资源。build.rs 只在 target_os = "windows" 时编译资源；
+# winresource 本身是纯 Rust，在 Linux/macOS 上也能构建，所以不按目标平台过滤依赖。
+[build-dependencies]
+winresource = "0.1.34"
+
+[dependencies]
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb", default-features = false }
+totpvault-totp = { path = "crates/totp" }
+totpvault-vault = { path = "crates/vault" }
+totpvault-qrimg = { path = "crates/qrimg" }
+totpvault-d1 = { path = "crates/d1" }
+totpvault-sync = { path = "crates/sync" }
+base64 = "0.22.1"
+aead = "0.6.1"
+chacha20poly1305 = "0.11.0"
+hkdf = "0.13.0"
+sha2 = "0.11.1"
+rand = "0.10.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sys-locale = "0.3.2"
+dirs = "7.0.0"
+zeroize = "1.9.1"
+argon2 = "0.6"
+
+# Rune itself, from GitHub — the local checkout is reference only. `rune`, `rune-kit` and every
+# [patch.crates-io] entry share this one URL and one rev; bump them together, then `rune check`.
+# The vendored patch crates live in `vendor/` of the same repo, so one rev carries everything.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb", features = ["native-file-dialog"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+# `keyring`'s v1 facade has no Android backend, so the Android build talks to the platform
+# store directly: `android-native-keyring-store` keeps the AES key in Android Keystore and
+# only the ciphertext in SharedPreferences. It reads its application context from
+# `ndk-context`, which `src/android_jni.rs` initializes from the `JNI_OnLoad` VM.
+keyring-core = "1"
+android-native-keyring-store = "1"
+jni = "0.21"
+ndk-context = "0.1"
+
+# Camera capture for QR scanning. nokhwa's native backend is V4L2 on Linux, MediaFoundation
+# on Windows and AVFoundation on macOS. Android and WASM use the image/clipboard path
+# instead (see src/camera.rs): nokhwa 0.10.11's macOS bindings enable core-video-sys'
+# macOS-only `display_link` module, which fails to compile for the iOS SDK. iOS therefore
+# talks to AVFoundation directly through objc2 (see the iOS dependency block below).
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+nokhwa = { version = "0.10.11", default-features = false, features = ["input-native", "decoding"] }
+
+# One API, the platform's own encrypted credential store: Secret Service on Linux,
+# Keychain on macOS/iOS, Credential Manager on Windows. Android uses Keystore directly
+# (see the android target below and src/keystore.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "4.2", default-features = false, features = ["v1", "zbus-secret-service-keyring-store"] }
+# Full-screen QR scan: the XDG desktop portal's Screenshot method over D-Bus. zbus is already
+# in the tree through keyring, so this adds no new build requirement (and no pipewire/XCB dev
+# package like a native capture crate would). macOS/Windows use their own built-in tools.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "4.2", default-features = false, features = ["v1", "apple-native-keyring-store"] }
+
+# iOS has no backend in `keyring`'s v1 facade (it returns "must be macOS, Windows, or a
+# non-iOS, non-Android *nix variant"), so this build uses the Apple store directly with the
+# data-protection Keychain, the same shape as the Android path in src/keystore.rs.
+[target.'cfg(target_os = "ios")'.dependencies]
+keyring-core = "1"
+apple-native-keyring-store = { version = "1", features = ["protected"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSObject", "NSAutoreleasePool"] }
+objc2-core-foundation = "0.3"
+
+# Live camera capture on iOS. nokhwa's macOS bindings do not compile for the iOS SDK, so the
+# QR scanner talks to AVFoundation directly (same shape as the macOS nokhwa backend): a video
+# data output delivers BGRA frames to a delegate, which copies them into the shared RGBA frame
+# channel. dispatch2 supplies the serial queue the delegate callbacks run on.
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = [
+    "AVCaptureDevice",
+    "AVCaptureInput",
+    "AVCaptureOutputBase",
+    "AVCaptureSession",
+    "AVCaptureSessionPreset",
+    "AVCaptureVideoDataOutput",
+    "AVMediaFormat",
+    "block2",
+    "dispatch2",
+    "objc2-core-media",
+    "objc2-core-video",
+] }
+objc2-core-media = { version = "0.3.2", default-features = false, features = [
+    "CMSampleBuffer",
+    "objc2-core-video",
+] }
+objc2-core-video = { version = "0.3.2", default-features = false, features = [
+    "CVBase",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVReturn",
+] }
+dispatch2 = "0.3"
+
+# Biometric prompt: Touch ID on macOS, Face ID or Touch ID on iOS. LocalAuthentication is
+# the system-owned sheet — the app never sees face or fingerprint data, only a yes/no from the
+# OS. `objc2-local-authentication` links the framework and supplies the typed LAContext API.
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSError"] }
+objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std", "LAContext", "block2"] }
+block2 = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "4.2", default-features = false, features = ["v1", "windows-native-keyring-store"] }
+# Windows Hello: the OS-owned consent prompt (WinRT `UserConsentVerifier`). Windows decides
+# which Hello method to ask for (face, fingerprint, security key or the Hello PIN); the app
+# only receives a verdict and never sees the credential. `Win32_System_Com` is here solely so
+# the gate can enter a COM apartment before its first WinRT call: Rune disables winit's drag
+# and drop, which is what would otherwise call `OleInitialize` on the UI thread.
+windows = { version = "0.62", features = ["Security_Credentials_UI", "Win32_System_Com"] }
+
+# Cargo does not inherit [patch.crates-io] from dependencies; keep these on the same
+# GitHub checkout and rev as `rune` (see the dependency comment above).
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "5838ff22fb73a39660ee5bceab9a3b9a9982afcb" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

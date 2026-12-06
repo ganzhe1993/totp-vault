@@ -1,0 +1,151 @@
+name: Build and test
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            artifact: totp-vault-Linux-amd64
+          - os: windows-latest
+            artifact: totp-vault-Windows-amd64
+          - os: macos-latest
+            artifact: totp-vault-macOS-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux system libraries (winit + wgpu + V4L2)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config clang libclang-dev \
+            libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev \
+            mesa-vulkan-drivers libvulkan1
+      - name: Format check
+        run: cargo fmt --all --check
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Static checks
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Release build
+        run: cargo build --release --locked -p totp-vault
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            target/release/totp-vault
+            target/release/totp-vault.exe
+          if-no-files-found: error
+  supply-chain:
+    name: Supply chain (audit + deny + geiger)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulnerability audit
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+      - name: cargo-deny
+        run: |
+          cargo install cargo-deny --locked
+          cargo deny check
+      - name: cargo-geiger (informational)
+        run: |
+          cargo install cargo-geiger --locked
+          cargo geiger --all-targets || true
+  release:
+    name: Publish GitHub Release
+    needs: [build, supply-chain]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(cat VERSION)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid VERSION'; exit 1; }
+          CARGO_VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+          [[ "$VERSION" == "$CARGO_VERSION" ]] || { echo 'VERSION and Cargo.toml disagree'; exit 1; }
+          TAG="v$VERSION"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$TAG" ]]; then
+            echo 'Tag must match VERSION'; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" --json isDraft > existing-release.json 2> release-error.txt; then
+            if [[ "$(jq -r .isDraft existing-release.json)" == false ]]; then
+              echo "Release $TAG already published; leaving it unchanged."
+              echo 'publish=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif ! grep -qi 'not found\|HTTP 404' release-error.txt; then
+            cat release-error.txt; exit 1
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: steps.version.outputs.publish == 'true'
+        with:
+          pattern: totp-vault-*
+          path: release-input
+      - name: Package binaries and checksums
+        if: steps.version.outputs.publish == 'true'
+        run: python3 scripts/package_release.py release-input release-assets
+      - name: Publish release with all platforms
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          Offline TOTP authenticator for Windows, Linux and macOS (x86-64 + Apple Silicon).
+
+          - **Windows:** extract the ZIP and run `totp-vault.exe`.
+          - **Linux:** extract the tar.gz and run `./totp-vault`.
+          - **macOS:** extract the tar.gz and run `./totp-vault`.
+          - `SHA256SUMS` contains checksums for every download.
+
+          The vault is encrypted at rest with a key held by the platform credential store.
+          Optional sync uploads only ciphertext to your own Cloudflare D1 database; see
+          `SECURITY.md` for the exact boundary. Archives include the license, README and
+          security notes.
+          NOTES
+          if ! gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --draft --target "$GITHUB_SHA" \
+              --title "TOTP Vault $RELEASE_TAG" --notes-file release-notes.md
+          fi
+          [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" == true ]]
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+      - name: Attest build provenance
+        if: steps.version.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release-assets/*

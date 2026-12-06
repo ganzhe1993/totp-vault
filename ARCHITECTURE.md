@@ -1,0 +1,54 @@
+# 架构
+
+```
+src/main.rs      桌面入口：单实例 claim（headless 除外）→ totp_vault::start()
+src/lib.rs       AppSpec、场景、poll/on_key、Runtime 测试
+src/view.rs      纯 view(s, cx) -> El，浮层（回收站确认、URI、改 PIN、删凭据）
+src/ui/*.rs      codes / session / settings / icons / 共享组件
+src/model.rs     状态、Entry、HLC、持久化、门禁/改 PIN、设置写入
+src/cloud.rs     SyncTransport 的 D1 实现、凭据加密、一轮同步、错误分类
+src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端生物门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID
+src/keystore.rs  vault_key 的唯一持久位置：平台系统钥匙串（可注入测试实现）；「记住 PIN」标记也在这里的独立 slot
+src/gate.rs      打开门禁：生物识别优先、否则 4–12 位 PIN；绑定后禁止降级（Linux=fprintd，macOS/iOS=LocalAuthentication）
+docs/PLATFORM-AUTH.md 各平台生物识别 API 的接入边界
+src/diag.rs      上限 256 KiB 的诊断日志，导入/同步/备份/写入失败留痕
+src/theme.rs     双主题与 rune-kit 调色
+src/i18n.rs      九种语言的 UI 文案查找 + 系统语言探测（EN/ZH 人工校对；其余七表在 i18n_tables.rs，各 215 键）
+src/i18n_tables.rs 德/希/西/法/意/印地/繁中校对文案表（守卫禁止空表/缺键；查找仍保留英文兜底）
+src/camera.rs    摄像头采集：桌面走 nokhwa 原生后端、iOS 走 AVFoundation 桥，帧转 RGBA；spawn 抓帧线程
+src/screen.rs    桌面自动截图：Linux XDG portal、macOS screencapture、Windows PowerShell；移动端桩实现
+src/ui/scan.rs   共享扫码屏：实时预览 + 自动解码
+
+crates/totp      RFC 6238 + otpauth URI（沿用 v3 实现）
+crates/qrimg     QR 解码（decode_bytes 图片 / decode_rgba 摄像头帧）
+crates/vault     v1 兼容 + v2 文件 + 明文账号转移格式
+crates/sync      纯逻辑：HLC、merge、outbox、游标、故障注入（无 IO）
+crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退避）
+```
+
+分层铁律：`sync` 不知道 HTTP，`d1` 不知道合并规则；只通过 `SyncTransport` 交互。`view` 不做 IO、不持锁、不打印；所有动作在 handler / `poll` 中。场景与测试全部 headless。
+
+## 数据流
+
+打开 → `gate::verify`（生物识别优先，无传感器时 4–12 位 PIN，生物识别绑定后无 PIN 降级）→ `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`（勾选「记住 PIN」且钥匙串里有随机标记时，空 PIN 可用该标记跳过 verify；标记在改 PIN/取消勾选时删除） → `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先绑定门禁，再随机生成 `vault_key` 写入系统钥匙串并建库；口令与口令 KDF 已从文件、备份、同步 meta 中全部删除。
+编辑 → entry.dirty=true → `persist()` 用 `vault.encrypt()` 生成新的 per-record nonce/ct 与 HLC（载荷密钥编译在应用内，任何安装都能解，换设备只填 token 即可同步）→ 临时文件 + fsync + rename。
+同步 → `local_rows` 复用本地 ciphertext → `sync_round` pull/merge/push → `sync_once` 把胜出行写回 Entry。整轮在 `rune::Latest` 工作线程上跑，`poll` 里落回状态；阶段通过 `cloud::Progress` 的原子发布给 UI，收尾写一行带分阶段耗时的 `diag::info`。
+账号转移 → 两条明文分支：本应用格式 `vault::transfer`（每码 ≤8 个完整 `PlainRecord`，JSON/base64url，单张即可导入）与 Google 兼容 `totp::build_migration_export`（`otpauth-migration`，每码 ≤10 个账号）→ 二维码逐张手动翻页，**不写任何文件、不加密**。添加账号页的扫码/图片/截图入口自动区分两种转移码与单个 `otpauth://` URI。
+
+另一条独立路径是 Google 转移码导入（不是备份）：扫码屏解码 → `totp::parse_migration_uri`（手写 protobuf wire reader，base64url/标准 base64 都接受）→ `State.google_import` 预览（逐条统计 HOTP / MD5 / 无效 / 重复）→ 用户确认 → `import_google_accounts` 按秘密去重写入 `vault` → `persist`。解析与预览都在 UI 线程、无文件 IO；预览态的明文种子在锁定与离开页面时清空。
+
+三处二维码入口共用 `Screen::Scan`：`ScanTarget` 决定命中文本走哪条严格解析器，`ScanPhase` 驱动 UI 状态。桌面端添加账号页另有「从屏幕截图识别」：`request_screen_scan` 一次点按启动全自动流程，先用可见窗口截一张（二维码常在窗口旁边），`decode_screen_bytes` 找不到时才把状态切到 `ScanPhase::Retrying`、最小化窗口再截一张（窗口仍在任务栏，结束后恢复），结果经 `AppHandle::update` 回到 UI 线程、走 `apply_add_qr`（单账号 URI、本应用转移码或 Google 转移码）；移动端 `screen::supported()` 为 false，入口不渲染；添加账号页的「从剪贴板图片识别」在 `s.mobile` 下同样不渲染，只留系统图片选择器。`camera` 模块按 target 分后端（Linux V4L2 / Windows MSMF / macOS AVFoundation 走 nokhwa，iOS 走 AVFoundation 的 objc2 桥，Android 的实时摄像头待接、使用图片路径），帧数据是 straight-alpha RGBA8，同时喂给 `Pixels`（预览）与 `decode_rgba`（识别）。采集在专用线程，停止用 `Arc<AtomicBool>`；结果经 `Arc<Latest<Result<String, Error>>>` 落到 `poll`，与导入/同步同一范式。
+
+## 后台任务
+
+导入、同步、摄像头采集都不在 UI 线程执行：`Latest<T>` 负责"最新一次请求获胜"，结果只会从 `poll` 落到状态（`take_import_result` / `take_sync_result` / `take_scan_result`），因此 `view` 与 `poll`都不做网络与文件 IO。摄像头抓帧循环的生命周期由 `Arc<AtomicBool>` 控制，离开扫码屏 / 锁定 / 关窗都会置位释放设备。运行中的阶段用 `cloud::Progress`（几个原子 + 仅工作线程写的阶段轨迹）对外发布，UI 每个 1 s 心跳读一次，不额外唤醒、不持锁。同步期间用户仍可编辑：结果落地时若 `edit_seq` 变了，就逐条合并而不是整体替换，本地改动留给下一轮 push。
+
+自动同步的触发点全部只"起一个工作线程"，判断都在 `State` 里：`adopt_vault`（建库与门禁解锁共用）在打开有凭据的库时置 `unlock_sync`，由 `tick` 消费并调用 `request_sync`；窗口获焦走 `App::on_focus` → `resume_gate_unlock`（移动端生物门禁在后台锁库后回前台自动再验证一次）与 `sync_after_focus`。两者共用 `sync_allowed()` 闸门（有库、有凭据、无在飞任务、距上次成功至少 30 s），所以反复切窗口不会变成请求循环，没有凭据的纯本地库一条请求都不发。
+
+## 一致性取舍
+
+REST 直连没有跨请求事务，D1 单库单线程且条件写 `>=` 提供 CAS；因此重跑即收敛，不依赖事务。每条记录的身份就是账号密钥的稳定摘要（`account_key`），没有独立 id：两台设备录入同一个密钥得到同一条记录。每轮**先整库拉取、合并，再推送**，避免旧设备在读到墓碑前先把旧行写回云端。编辑和软删除按记录的最后修改时间（HLC 全序）双向覆盖；时间大者胜，时间相同不做操作。
+
+数据库 schema 不提供就地迁移：`meta.schema_ver` 与当前版本不一致时客户端直接拒绝同步，由用户删库重建。删除有三态（`state`）：0 正常、1 回收站、2 彻底删除。软删除保留载荷 90 天；到期后任何一次同步或解锁都会清空 `nonce/ct`、转为永久墓碑，但**不修改 HLC**——到期是时间函数，不是一次新的用户编辑，否则会压过窗口内最后一天在离线设备上做的恢复。用户主动彻底删除则生成新 HLC、立即清空载荷，并把 `state=2` 推到云端。彻底删除的记录不再出现在回收站、账号列表、备份和 Google 导出里；本地只保留一条无载荷的 `key/state/HLC` marker，用于压制旧副本、保留 HLC 水位并支持显式重新添加。
+
+墓碑永久保留，绝不物理删除：一旦云端忘了某个 key，离线一年以上的设备或旧备份仍能把旧行重新 INSERT 回来。合并时墓碑优先于“时间更新但从未见过墓碑”的旧副本；只有 `max_seen_hlc` 已覆盖墓碑，或用户显式重新添加（`force`，一次性本地标记）时，较新的行才可以复活它。
