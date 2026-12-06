@@ -151,9 +151,9 @@ right.
   of the platform store. Locking drops the vault, entries and transfer previews; "never lock"
   only disables the idle timer, never the gate.
 - **The platform gate is the only gate.** There is no app password and no app PIN. When the
-  device has an enrolled platform gate (Windows Hello, Touch ID / Face ID, fprintd or polkit on
-  Linux), every cold start and every idle unlock re-verifies and a sensor/API failure refuses
-  to open. With no platform gate, opening is left to the keystore's own at-rest protection and
+  device has an enrolled platform gate (Windows Hello, Touch ID / Face ID, or polkit on Linux),
+  every cold start and every idle unlock re-verifies and a sensor/API failure refuses to open.
+  With no platform gate, opening is left to the keystore's own at-rest protection and
   the UI must say so; never invent a second secret or imply a verification that did not happen.
   The platform prompt is a presence check, not a cryptographic binding of `vault_key` — do not
   claim one until the per-platform wrapping in `docs/PLATFORM-AUTH.md` exists.

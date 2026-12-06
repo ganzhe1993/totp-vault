@@ -1,7 +1,7 @@
 //! First-run start page and the app-open gate.
 //!
 //! There is no app password and no app PIN. Where the OS has an enrolled gate
-//! (Windows Hello, Touch ID / Face ID, fprintd) every open goes through it; where it
+//! (Windows Hello, Touch ID / Face ID, or polkit on Linux) every open goes through it; where it
 //! does not, the page says so and the vault key is left to the keystore's own
 //! at-rest protection. The vault key itself is held by the OS keystore, never by this UI.
 

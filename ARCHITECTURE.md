@@ -9,7 +9,7 @@ src/model.rs     状态、Entry、HLC、持久化、门禁与解锁状态机、�
 src/cloud.rs     SyncTransport 的 D1 实现、凭据加密、一轮同步、错误分类
 src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端有平台门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID
 src/keystore.rs  vault_key 的唯一持久位置：平台系统钥匙串（可注入测试实现）
-src/gate.rs      打开门禁：只有平台验证（Linux=fprintd/polkit，macOS/iOS=LocalAuthentication，Windows=Windows Hello），没有应用 PIN
+src/gate.rs      打开门禁：只有平台验证（Linux=polkit(pkexec)，macOS/iOS=LocalAuthentication，Windows=Windows Hello），没有应用 PIN
 docs/PLATFORM-AUTH.md 各平台生物识别 API 的接入边界
 src/diag.rs      上限 256 KiB 的诊断日志，导入/同步/备份/写入失败留痕
 src/theme.rs     双主题与 rune-kit 调色
@@ -30,7 +30,7 @@ crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退
 
 ## 数据流
 
-打开 → 门禁验证：启动时在门禁工作线程探测本机是否有平台验证，结果经 `Latest` + `poll` 落回；有验证时每次冷启动/闲置解锁都调用 `gate::platform_verify`（Windows Hello / Touch ID / fprintd / pkexec），验证通过后才 `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`；没有验证时直接读取，并在开始页说明这是钥匙串的静态保护。平台验证不改变钥匙串的加密，真正把 key 绑到验证上的实现尚未接入（见 `docs/PLATFORM-AUTH.md`）。随后 `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先随机生成 `vault_key` 写入系统钥匙串并建库（有平台验证时先验证一次）；口令、口令 KDF 与应用 PIN 已从文件、备份、同步 meta 中全部删除。
+打开 → 门禁验证：启动时在门禁工作线程探测本机是否有平台验证，结果经 `Latest` + `poll` 落回；有验证时每次冷启动/闲置解锁都调用 `gate::platform_verify`（Windows Hello / Touch ID / pkexec），验证通过后才 `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`；没有验证时直接读取，并在开始页说明这是钥匙串的静态保护。平台验证不改变钥匙串的加密，真正把 key 绑到验证上的实现尚未接入（见 `docs/PLATFORM-AUTH.md`）。随后 `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先随机生成 `vault_key` 写入系统钥匙串并建库（有平台验证时先验证一次）；口令、口令 KDF 与应用 PIN 已从文件、备份、同步 meta 中全部删除。
 编辑 → entry.dirty=true → `persist()` 用 `vault.encrypt()` 生成新的 per-record nonce/ct 与 HLC（载荷密钥编译在应用内，任何安装都能解，换设备只填 token 即可同步）→ 临时文件 + fsync + rename。
 同步 → `local_rows` 复用本地 ciphertext → `sync_round` pull/merge/push → `sync_once` 把胜出行写回 Entry。整轮在 `rune::Latest` 工作线程上跑，`poll` 里落回状态；阶段通过 `cloud::Progress` 的原子发布给 UI，收尾写一行带分阶段耗时的 `diag::info`。
 账号转移 → 两条明文分支：本应用格式 `vault::transfer`（每码 ≤8 个完整 `PlainRecord`，JSON/base64url，单张即可导入）与 Google 兼容 `totp::build_migration_export`（`otpauth-migration`，每码 ≤10 个账号）→ 二维码逐张手动翻页，**不写任何文件、不加密**。添加账号页的扫码/图片/截图入口自动区分两种转移码与单个 `otpauth://` URI。

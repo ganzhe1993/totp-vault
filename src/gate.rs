@@ -2,7 +2,7 @@
 //!
 //! There is no app password and no app PIN. The vault data key lives in the OS
 //! keystore (`keystore.rs`); before the key is read, the OS is asked to verify the
-//! user (Windows Hello, Touch ID / Face ID, fprintd). A device with no enrolled
+//! user (Windows Hello, Touch ID / Face ID, or polkit on Linux). A device with no enrolled
 //! platform gate opens under the keystore's own at-rest protection, and the UI says
 //! so plainly instead of inventing a weaker second secret.
 
@@ -44,9 +44,9 @@ pub const NO_PLATFORM: &str = "gate.platform_missing";
 /// The startup probe has not landed yet; the gate screens must not guess.
 pub const CHECKING: &str = "gate.checking";
 
-/// Whether this device offers the platform gate (Hello, Touch ID, fprintd). Called only
-/// from a worker: the check is itself a platform call (WinRT async, fprintd-list, an
-/// LAContext preflight), so a view or a UI handler must never wait for it.
+/// Whether this device offers the platform gate (Hello, Touch ID, or polkit). Called only
+/// from a worker: the check is itself a platform call (WinRT async, a pkexec version probe,
+/// an LAContext preflight), so a view or a UI handler must never wait for it.
 pub fn platform_available() -> bool {
     platform::available()
 }
@@ -82,35 +82,10 @@ pub fn parent_handle(_window: &rune::WindowHandle) -> Option<isize> {
 }
 
 mod platform {
-    /// True when `fprintd-list` reports at least one enrolled fingerprint.
-    #[cfg(target_os = "linux")]
-    fn fingerprint_enrolled() -> bool {
-        let user = std::env::var("USER").unwrap_or_default();
-        if user.is_empty() {
-            return false;
-        }
-        let Ok(out) = std::process::Command::new("fprintd-list")
-            .arg(&user)
-            .output()
-        else {
-            return false;
-        };
-        if !out.status.success() {
-            return false;
-        }
-        let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
-        text.lines().any(|line| {
-            line.split_once("fingerprints:").is_some_and(|(_, value)| {
-                let value = value.trim();
-                !value.is_empty() && !value.starts_with("none") && !value.starts_with("(null)")
-            })
-        })
-    }
-
-    /// Ubuntu's password gate: `pkexec` asks the session's polkit agent to authenticate
-    /// an administrator, then runs a no-op as root. There is no API to ask "would this
-    /// prompt?", so the probe requires a graphical session: without a display there is
-    /// no agent to draw the dialog and the app would be unopenable.
+    /// Ubuntu and every other polkit desktop: `pkexec` asks the session's authentication
+    /// agent for an administrator password, then runs a no-op as root. There is no API to ask
+    /// "would this prompt?", so the probe requires a graphical session: without a display
+    /// there is no agent to draw the dialog and the app would be unopenable.
     #[cfg(target_os = "linux")]
     fn polkit_ready() -> bool {
         let graphical =
@@ -124,24 +99,11 @@ mod platform {
 
     #[cfg(target_os = "linux")]
     pub fn available() -> bool {
-        fingerprint_enrolled() || polkit_ready()
+        polkit_ready()
     }
 
     #[cfg(target_os = "linux")]
     pub fn verify(_parent: Option<isize>) -> bool {
-        // An enrolled fingerprint is the gate; a sensor failure does not silently
-        // downgrade to the password path (the same rule Apple's policy follows).
-        if fingerprint_enrolled() {
-            let user = std::env::var("USER").unwrap_or_default();
-            if user.is_empty() {
-                return false;
-            }
-            return std::process::Command::new("fprintd-verify")
-                .arg(&user)
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false);
-        }
         if !polkit_ready() {
             return false;
         }

@@ -18,15 +18,15 @@
 
 没有应用口令，也没有应用 PIN；`gate.json`、Argon2 校验和「记住 PIN」标记都已删除。门禁只有一层：**平台自己的用户验证**。
 
-- 启动时在门禁工作线程上探测本机是否已录入平台验证（Windows Hello、macOS/iOS 的 Touch ID / Face ID、Linux 的 fprintd，或没有指纹时的 polkit 密码验证）。答案经 `poll` 回到 UI，`view` 从不直接调用平台 API。
+- 启动时在门禁工作线程上探测本机是否已录入平台验证（Windows Hello、macOS/iOS 的 Touch ID / Face ID、Linux 的 polkit 管理员密码）。答案经 `poll` 回到 UI，`view` 从不直接调用平台 API。
 - **有平台验证**：每次冷启动、每次闲置解锁都调用系统弹窗，验证通过后才从系统钥匙串读取 `vault_key`；验证失败就拒绝打开，没有应用侧的降级路径。Windows Hello 由系统决定用 face / 指纹 / 安全密钥 / Hello PIN，Hello PIN 是系统因素，应用既不保存也读不到。
 - **没有平台验证**：应用直接以钥匙串的静态保护打开，首次运行页和解锁页明说这一点。未录入指纹的 Linux 桌面、未配置 Hello 的 Windows、尚未接原生生物识别的 Android 都属于这一类。
 - iOS/Android 上一旦有平台验证，自动锁定固定为「立即」，设置页隐藏自动锁定栏；没有门禁的设备不提供闲置计时，因为锁上之后没有任何东西可以再验证。
 - **平台验证只是“谁在使用这台设备”的检查，不改变钥匙串的加密**：能读当前用户钥匙串的进程仍然能读 `vault_key`。真正把 key 绑到用户验证上的实现（Android Keystore 的 `setUserAuthenticationRequired`、Apple 的 `SecAccessControl`、Windows Hello 的 key credential）尚未接入，见 `docs/PLATFORM-AUTH.md`。
 
-Linux 的密码路径走 polkit：`pkexec /usr/bin/true` 由会话里的 polkit 代理弹出系统验证、再执行一个空操作，应用只看退出码。它验证的是“一个管理员”，多管理员机器上不一定是当前用户；Ubuntu 的默认动作是 `auth_admin_keep`，系统可能把授权缓存几分钟，应用无法阻止。没有图形会话（无 `DISPLAY` / `WAYLAND_DISPLAY`）时不把 pkexec 当作可用门禁，否则代理无法弹窗、应用会永远打不开。
+Linux 只用 polkit：`pkexec /usr/bin/true` 由会话里的 polkit 代理弹出管理员密码验证、再执行一个空操作，应用只看退出码。它验证的是“一个管理员”，多管理员机器上不一定是当前用户；Ubuntu 的默认动作是 `auth_admin_keep`，系统可能把授权缓存几分钟，应用无法阻止。没有图形会话（无 `DISPLAY` / `WAYLAND_DISPLAY`）时不把 pkexec 当作可用门禁，否则代理无法弹窗、应用会永远打不开。
 
-平台门禁的实现边界见 `docs/PLATFORM-AUTH.md`：Linux 优先 fprintd，没有录入指纹时用 polkit（pkexec），macOS/iOS 用 LocalAuthentication（Touch ID / Face ID，仅生物识别策略，无系统密码降级），Windows 用 Windows Hello（`UserConsentVerifier`，系统决定用 face / 指纹 / 安全密钥 / Hello PIN）；Android 的原生生物识别桥仍待接入，在此之前没有门禁，钥匙串存储本身已按平台切换。Apple 与 Windows 的系统弹窗由系统进程绘制，应用只收到成功/失败，人脸、指纹与 Hello 凭据不进入应用内存、日志或文件。平台验证在门禁工作线程上等待系统结论，结论经 `poll` 回到 UI 线程；窗口在弹窗期间保持可绘制，且验证结果决定是否释放钥匙串里的 `vault_key`，按钮点击本身不释放。每次冷启动与每次闲置自动锁定都重新验证；"不锁定"只取消闲置计时，不代表跳过门禁。
+平台门禁的实现边界见 `docs/PLATFORM-AUTH.md`：Linux 用 polkit（pkexec）要求管理员密码，macOS/iOS 用 LocalAuthentication（Touch ID / Face ID，仅生物识别策略，无系统密码降级），Windows 用 Windows Hello（`UserConsentVerifier`，系统决定用 face / 指纹 / 安全密钥 / Hello PIN）；Android 的原生生物识别桥仍待接入，在此之前没有门禁，钥匙串存储本身已按平台切换。Apple 与 Windows 的系统弹窗由系统进程绘制，应用只收到成功/失败，人脸、指纹与 Hello 凭据不进入应用内存、日志或文件。平台验证在门禁工作线程上等待系统结论，结论经 `poll` 回到 UI 线程；窗口在弹窗期间保持可绘制，且验证结果决定是否释放钥匙串里的 `vault_key`，按钮点击本身不释放。每次冷启动与每次闲置自动锁定都重新验证；"不锁定"只取消闲置计时，不代表跳过门禁。
 
 ## 同步
 
