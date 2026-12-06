@@ -1050,8 +1050,8 @@ impl State {
             return false;
         };
         if !verified {
-            self.auth_error = Some(crate::gate::FAILED_BIOMETRIC);
-            crate::diag::warn("gate/verify", crate::gate::FAILED_BIOMETRIC);
+            self.auth_error = Some(crate::gate::FAILED);
+            crate::diag::warn("gate/verify", crate::gate::FAILED);
             return true;
         }
         match job {

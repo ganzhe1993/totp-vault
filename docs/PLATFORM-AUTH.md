@@ -10,12 +10,15 @@
 
 | 目标 | 平台验证 | 没有已验证的凭据时 |
 |---|---|---|
-| Linux | fprintd（`fprintd-list` / `fprintd-verify`），已录入指纹才算可用 | 无门禁步骤 |
+| Linux | 已录入指纹时用 fprintd（`fprintd-list` / `fprintd-verify`）；没有指纹时用 polkit：`pkexec /usr/bin/true` 要求管理员密码 | 无门禁步骤 |
 | Windows | Windows Hello（WinRT `UserConsentVerifier`），系统已配置 Hello 才算可用；face / 指纹 / 安全密钥 / Hello PIN 由系统决定 | 无门禁步骤 |
 | macOS / iOS | LocalAuthentication（`LAContext`，仅 `DeviceOwnerAuthenticationWithBiometrics`）：macOS 为 Touch ID，iOS 为 Face ID / Touch ID；未录入或 API 不可用才算没有 | 无门禁步骤 |
 | Android | BiometricPrompt 未接 | 无门禁步骤 |
 
-规则：有平台验证时，传感器或 API 失败直接拒绝打开，没有应用侧降级路径。Windows Hello
+规则：有平台验证时，传感器或 API 失败直接拒绝打开，没有应用侧降级路径。Linux 已录入指纹时只用
+fprintd，不会因为指纹失败而改问密码；pkexec 的“可用”要求有图形会话（`DISPLAY` 或
+`WAYLAND_DISPLAY`）且 `pkexec` 在 PATH 上——polkit 代理需要图形会话才能画弹窗，否则
+应用会陷入永远打不开的解锁页。Windows Hello
 由系统选择验证方式，可能要求 Hello PIN——它是 Hello 的一个因素，应用既不保存也读不到。
 移动端（iOS/Android）有平台验证后，自动锁定固定为「立即」，设置页隐藏整个自动锁定栏：
 窗口离开屏幕（应用进入后台）立即锁定；回到前台并重新获得焦点时自动发起一次验证，不需要
@@ -33,7 +36,7 @@
 | Android | Keystore 密钥 `setUserAuthenticationRequired(true)` + `BiometricPrompt` 的 `CryptoObject`，用它包裹 `vault_key` |
 | macOS / iOS | SecItem 的 `kSecAccessControlUserPresence` / `kSecAccessControlBiometryCurrentSet`，每次读取由系统验证 |
 | Windows | Windows Hello `KeyCredential`（`RequestSignAsync` 每次弹 Hello）派生的 KEK，包裹 `vault_key` |
-| Linux | 没有等价机制：Secret Service 读取不验证身份，fprintd 只回一个布尔值 |
+| Linux | 没有等价机制：Secret Service 读取不验证身份，fprintd 与 pkexec 都只回一个布尔值/退出码 |
 
 Apple 实现要点：
 - 只用生物识别策略，不请求 `DeviceOwnerAuthentication`，因此系统不会弹「使用密码」降级按钮。

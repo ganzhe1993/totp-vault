@@ -10,21 +10,29 @@
 /// for the Hello PIN, so the Windows build must not say "biometric", "face" or "fingerprint".
 pub const LABEL: &str = if cfg!(target_os = "windows") {
     "gate.hello"
+} else if cfg!(target_os = "linux") {
+    "gate.system"
 } else {
     "gate.biometric"
 };
-pub const NOTE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
+pub const NOTE: &str = if cfg!(target_os = "windows") {
     "gate.hello_note"
+} else if cfg!(target_os = "linux") {
+    "gate.system_note"
 } else {
     "gate.biometric_note"
 };
-pub const USE_BIOMETRIC: &str = if cfg!(target_os = "windows") {
+pub const USE: &str = if cfg!(target_os = "windows") {
     "gate.use_hello"
+} else if cfg!(target_os = "linux") {
+    "gate.use_system"
 } else {
     "gate.use_biometric"
 };
-pub const FAILED_BIOMETRIC: &str = if cfg!(target_os = "windows") {
+pub const FAILED: &str = if cfg!(target_os = "windows") {
     "gate.hello_failed"
+} else if cfg!(target_os = "linux") {
+    "gate.system_failed"
 } else {
     "gate.biometric_failed"
 };
@@ -74,8 +82,9 @@ pub fn parent_handle(_window: &rune::WindowHandle) -> Option<isize> {
 }
 
 mod platform {
+    /// True when `fprintd-list` reports at least one enrolled fingerprint.
     #[cfg(target_os = "linux")]
-    pub fn available() -> bool {
+    fn fingerprint_enrolled() -> bool {
         let user = std::env::var("USER").unwrap_or_default();
         if user.is_empty() {
             return false;
@@ -98,16 +107,50 @@ mod platform {
         })
     }
 
+    /// Ubuntu's password gate: `pkexec` asks the session's polkit agent to authenticate
+    /// an administrator, then runs a no-op as root. There is no API to ask "would this
+    /// prompt?", so the probe requires a graphical session: without a display there is
+    /// no agent to draw the dialog and the app would be unopenable.
+    #[cfg(target_os = "linux")]
+    fn polkit_ready() -> bool {
+        let graphical =
+            std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
+        graphical
+            && std::process::Command::new("pkexec")
+                .arg("--version")
+                .output()
+                .is_ok_and(|out| out.status.success())
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn available() -> bool {
+        fingerprint_enrolled() || polkit_ready()
+    }
+
     #[cfg(target_os = "linux")]
     pub fn verify(_parent: Option<isize>) -> bool {
-        let user = std::env::var("USER").unwrap_or_default();
-        if user.is_empty() {
+        // An enrolled fingerprint is the gate; a sensor failure does not silently
+        // downgrade to the password path (the same rule Apple's policy follows).
+        if fingerprint_enrolled() {
+            let user = std::env::var("USER").unwrap_or_default();
+            if user.is_empty() {
+                return false;
+            }
+            return std::process::Command::new("fprintd-verify")
+                .arg(&user)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        }
+        if !polkit_ready() {
             return false;
         }
-        std::process::Command::new("fprintd-verify")
-            .arg(&user)
-            .status()
-            .map(|s| s.success())
+        // The polkit dialog is drawn by the system; the app only sees the exit status.
+        // `/usr/bin/true` is the no-op that proves the authorization; nothing of ours runs as root.
+        std::process::Command::new("pkexec")
+            .arg("/usr/bin/true")
+            .output()
+            .map(|out| out.status.success())
             .unwrap_or(false)
     }
 

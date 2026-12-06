@@ -50,7 +50,7 @@ pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
     let note = if pending {
         crate::gate::CHECKING
     } else if available {
-        crate::gate::NOTE_BIOMETRIC
+        crate::gate::NOTE
     } else {
         crate::gate::NO_PLATFORM
     };
@@ -122,7 +122,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
         }
     }
     let label = if available {
-        i18n::t(crate::gate::USE_BIOMETRIC)
+        i18n::t(crate::gate::USE)
     } else {
         i18n::t("gate.unlock")
     };
