@@ -24,7 +24,7 @@
 
 每次冷启动都重新验证；"不锁定"只取消闲置计时，不代表跳过门禁。iOS/Android 上一旦绑定生物识别，自动锁定固定为「立即」，设置页隐藏整个自动锁定栏：窗口一离开屏幕（应用进入后台）就锁定，不再按闲置分钟数计时；PIN 门禁仍使用可选的闲置时长。设置页可以改 PIN，但不会改动 `vault_key`。
 
-平台门禁的实现边界见 `docs/PLATFORM-AUTH.md`：Linux 用 fprintd，macOS/iOS 用 LocalAuthentication（Touch ID / Face ID，仅生物识别策略，无系统密码降级），Windows 用 Windows Hello（`UserConsentVerifier`，系统决定用 face / 指纹 / 安全密钥 / Hello PIN，应用无法只请求生物识别）；Android 的原生生物识别 API 仍待对应 target 的桥接模块，在此之前使用 PIN 门禁，钥匙串存储本身已按平台切换。Apple 与 Windows 的系统弹窗由系统进程绘制，应用只收到成功/失败，人脸、指纹与 Hello 凭据不进入应用内存、日志或文件。
+平台门禁的实现边界见 `docs/PLATFORM-AUTH.md`：Linux 用 fprintd，macOS/iOS 用 LocalAuthentication（Touch ID / Face ID，仅生物识别策略，无系统密码降级），Windows 用 Windows Hello（`UserConsentVerifier`，系统决定用 face / 指纹 / 安全密钥 / Hello PIN，应用无法只请求生物识别）；Android 的原生生物识别 API 仍待对应 target 的桥接模块，在此之前使用 PIN 门禁，钥匙串存储本身已按平台切换。Apple 与 Windows 的系统弹窗由系统进程绘制，应用只收到成功/失败，人脸、指纹与 Hello 凭据不进入应用内存、日志或文件。平台验证在门禁工作线程上等待系统结论，结论经 `poll` 回到 UI 线程；窗口在弹窗期间保持可绘制，且验证结果决定是否释放钥匙串里的 `vault_key`，按钮点击本身不释放。
 
 ## 同步
 
