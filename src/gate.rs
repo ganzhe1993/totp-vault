@@ -519,32 +519,34 @@ mod platform {
             let reason = HSTRING::from(crate::i18n::t("gate.biometric_reason"));
             let operation = match parent.filter(|hwnd| *hwnd != 0) {
                 Some(raw) => {
-                    let Ok(interop) = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()
-                    else {
-                        return false;
-                    };
                     let hwnd = HWND(raw as *mut core::ffi::c_void);
-                    // SAFETY: `hwnd` is this process's own live window, passed to the
-                    // interop interface the UserConsentVerifier runtime class implements;
-                    // the operation type is the one the interface documents.
-                    let Ok(operation) = (unsafe {
-                        interop.RequestVerificationForWindowAsync::<
-                            IAsyncOperation<UserConsentVerificationResult>,
-                        >(hwnd, &reason)
-                    }) else {
-                        return false;
-                    };
-                    operation
+                    let owned = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()
+                        .and_then(|interop| {
+                            // SAFETY: `hwnd` is this process's own live window, passed to
+                            // the interop interface the UserConsentVerifier runtime class
+                            // implements; the operation type is the documented one.
+                            unsafe {
+                                interop.RequestVerificationForWindowAsync::<
+                                    IAsyncOperation<UserConsentVerificationResult>,
+                                >(hwnd, &reason)
+                            }
+                        });
+                    match owned {
+                        Ok(operation) => operation,
+                        // Windows 10 has no interop interface (and a window may already be
+                        // gone): the plain static API still verifies, it just cannot promise
+                        // that the sheet is owned by the app window.
+                        Err(_) => match UserConsentVerifier::RequestVerificationAsync(&reason) {
+                            Ok(operation) => operation,
+                            Err(_) => return false,
+                        },
+                    }
                 }
-                // Headless or an early call before the window exists: the plain static API
-                // still verifies, it just cannot promise prompt ownership.
-                None => {
-                    let Ok(operation) = UserConsentVerifier::RequestVerificationAsync(&reason)
-                    else {
-                        return false;
-                    };
-                    operation
-                }
+                // Headless or an early call before the window exists.
+                None => match UserConsentVerifier::RequestVerificationAsync(&reason) {
+                    Ok(operation) => operation,
+                    Err(_) => return false,
+                },
             };
             operation
                 .join()
