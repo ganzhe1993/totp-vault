@@ -7,7 +7,7 @@
 **没有用户口令，没有口令 KDF，没有口令包裹槽，也没有旧库兼容路径。** 数据 key 只存在于平台受保护存储（系统钥匙串；Android 为 Keystore 保管的密钥）和解锁后的进程内存；`vault.dat`、云端 `meta`、备份容器都无法单独解出它。设置页的「清除本机数据」会删除本机库、设置、门禁、Cloudflare 凭据、日志和上述钥匙串条目，并回到首次运行；云端 D1 不在清除范围内。
 
 - 本地 v2 文件头 68 字节：magic/ver、salt、vault_id、key_epoch、body_nonce(24B)。外层 XChaCha20-Poly1305 以整个头部为 AAD。
-- 每条记录独立 AEAD，AAD = `vault_id ‖ account_key ‖ rev(大端)`，其中 `account_key` 是账号 TOTP 密钥的域分隔 SHA-256 摘要（记录的唯一身份，不含独立 id）；推给 D1 的 nonce/ct 就是本地这一份字节。
+- 每条记录独立 AEAD，AAD = `account_key ‖ rev(大端)`；`vault_id` 由外层文件头绑定（整个头部是外层 AAD），不在记录 AAD 里。其中 `account_key` 是账号 TOTP 密钥的域分隔 SHA-256 摘要（记录的唯一身份，不含独立 id）；推给 D1 的 nonce/ct 就是本地这一份字节。
 - 解密后重新跑 `totp::normalize`；校验失败一律拒绝，不猜。
 
 ## 失败即关闭
