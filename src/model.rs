@@ -544,11 +544,16 @@ pub struct State {
     /// bar. A field rather than a bare `cfg!` so a desktop host can still exercise the
     /// mobile-only top inset in headless tests.
     pub mobile: bool,
-    /// A phone with a biometric gate left the screen and owes the sensor one
-    /// prompt on the next focus gain. Set while backgrounding, consumed once,
-    /// so returning from the app switcher unlocks without a tap and a dismissed
-    /// prompt never retriggers itself.
+    /// A biometric gate owes the sensor one prompt on the next focus gain. Set
+    /// while a phone backgrounds the app and by the desktop idle auto-lock;
+    /// consumed once, so returning to the window unlocks without a tap and a
+    /// dismissed prompt never retriggers itself.
     pub auto_unlock_pending: bool,
+    /// Whether the live window currently has focus, kept by `on_focus`. An idle
+    /// auto-lock raises the OS prompt right away only while the window is
+    /// focused; a prompt owned by an inactive window would pull the user out of
+    /// another app, so that case waits for the focus gain instead.
+    pub window_focused: bool,
     /// Device gate configuration. `None` means first run: the app asks to bind a
     /// biometric or a PIN before it will open a vault.
     pub gate_config: Option<crate::gate::GateConfig>,
@@ -729,6 +734,7 @@ impl State {
             theme_override: prefs.theme_override,
             mobile: cfg!(any(target_os = "android", target_os = "ios")),
             auto_unlock_pending: false,
+            window_focused: true,
             remember_pin: prefs.remember_pin,
             remember_ready: false,
             gate_config,
@@ -876,17 +882,33 @@ impl State {
 
     /// Consume the one-shot foreground unlock. Called on a focus gain, once the
     /// app is active again: LocalAuthentication refuses a prompt raised while
-    /// the app is still inactive, and the focus callback is that boundary.
+    /// the app is still inactive, and the focus callback is that boundary. The
+    /// same boundary serves a desktop idle lock that happened while another app
+    /// was in front.
     pub fn resume_gate_unlock(&mut self) -> bool {
         if !self.auto_unlock_pending {
             return false;
         }
         self.auto_unlock_pending = false;
-        if !self.requires_immediate_lock() {
-            return false;
+        self.try_gate_unlock()
+    }
+
+    /// Lock after the idle timer expired. Unlike a manual lock, the unlock page is
+    /// the result of the app sitting idle, so a biometric gate raises the OS prompt
+    /// without a tap, like the OS lock screen. Only while the window has focus: a
+    /// prompt owned by an inactive window would pull the user out of another app,
+    /// so that case is armed for the next focus gain instead.
+    fn lock_after_idle(&mut self, clock: f64) {
+        self.lock();
+        self.last_interaction = clock;
+        if self.gate_kind() != crate::gate::GateKind::Biometric {
+            return;
         }
-        self.try_gate_unlock();
-        true
+        if self.window_focused {
+            self.try_gate_unlock();
+        } else {
+            self.auto_unlock_pending = true;
+        }
     }
 
     /// Adopt the OS language until a language is picked by hand. `prefs.locale_manual`
@@ -1358,19 +1380,22 @@ impl State {
         }
     }
 
-    /// Called from `on_ready` only. A configured biometric gate may open the vault
-    /// as soon as the platform match succeeds; a PIN gate always waits for typing.
-    pub fn try_gate_unlock(&mut self) {
+    /// A configured biometric gate may open the vault as soon as the platform match
+    /// succeeds; a PIN gate always waits for typing. Called from `on_ready`, from the
+    /// idle auto-lock and from the focus gain that follows one. Returns true when the
+    /// OS prompt was actually raised.
+    pub fn try_gate_unlock(&mut self) -> bool {
         if self.creating || self.vault.is_some() || !self.vault_path.exists() {
-            return;
+            return false;
         }
         if self
             .gate_config
             .as_ref()
             .is_some_and(|c| c.kind == crate::gate::GateKind::Biometric)
         {
-            let _ = self.unlock_with_gate();
+            return self.unlock_with_gate();
         }
+        false
     }
 
     pub fn touch(&mut self, clock: f64) {
@@ -2883,8 +2908,7 @@ impl State {
             if !self.requires_immediate_lock() && self.auto_lock_min > 0 {
                 let limit = self.auto_lock_min as f64 * 60.0;
                 if clock - self.last_interaction >= limit {
-                    self.lock();
-                    self.last_interaction = clock;
+                    self.lock_after_idle(clock);
                     changed = true;
                 }
             }

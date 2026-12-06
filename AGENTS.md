@@ -396,6 +396,13 @@ do not, plus the evidence that they are true.
   (`src/lib.rs` `on_focus`). (`platform/ios/machine.rs` `Event::FrameDone`,
   `platform/ios/view/step.rs`)
 
+- **A coarse headless `frame(dt)` polls at every timer deadline inside that step.** `frame_split`
+  walks the step's `tx.wake_at` deadlines, so `rt.frame(60.0)` runs ~60 polls and a worker
+  verdict can land in the extra one, clearing `gate_job` before the assertion. Advance to
+  exactly the deadline and assert before the next frame. A test cannot inject `on_focus`:
+  `Runtime::hooks` is private in this rev, so drive the callback's model method directly.
+  (`crates/rune/src/runtime/frame.rs` `frame_split`)
+
 ## Pins
 
 - `rune` and every `[patch.crates-io]` entry share one git URL and one `rev`.

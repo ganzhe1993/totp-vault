@@ -49,6 +49,9 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
 /// phone that locked on the way out, the same focus gain re-asks the biometric
 /// gate: the app is active by then, so the system prompt can open.
 fn on_focus(s: &mut State, focused: bool, tx: &mut Tx) {
+    // The idle auto-lock reads this to decide whether it may raise the OS
+    // prompt now or must wait for the next focus gain.
+    s.window_focused = focused;
     if !focused {
         return;
     }
@@ -2026,6 +2029,53 @@ mod tests {
         r.state.gate_pin = rune::TextEdit::new("123456");
         tap(&mut r, "gate/unlock");
         assert!(r.state.vault.is_some(), "the correct PIN unlocks");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A biometric gate must not make the user press "Verify" again after the idle
+    /// timer locked the vault: the unlock page itself owes one system prompt.
+    #[test]
+    fn idle_auto_lock_raises_the_platform_prompt() {
+        let (mut state, dir) = fresh_pin_state("auto-gate");
+        gate_config(&mut state, GateKind::Biometric);
+        state.auto_lock_min = 1;
+        state.last_interaction = 0.0;
+        state.window_focused = true;
+        let mut r = rt(state);
+        // Exactly the limit: one frame, one poll at the deadline, no follow-up poll
+        // that could take the test stub's verdict and clear the job before we look.
+        r.frame(60.0);
+        assert!(r.state.vault.is_none(), "the idle timer locked the vault");
+        assert_eq!(r.state.screen, Screen::Unlock);
+        assert_eq!(
+            r.state.gate_job,
+            Some(model::GateJob::Unlock),
+            "the OS prompt is raised while the unlock page is drawn"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The same idle lock, while another app is in front, must not pull the user out
+    /// of it: the prompt waits for the focus gain that brings the window back.
+    #[test]
+    fn idle_auto_lock_waits_for_focus_before_prompting() {
+        let (mut state, dir) = fresh_pin_state("auto-gate-blur");
+        gate_config(&mut state, GateKind::Biometric);
+        state.auto_lock_min = 1;
+        state.last_interaction = 0.0;
+        state.window_focused = false;
+        let mut r = rt(state);
+        r.frame(60.0);
+        assert!(r.state.vault.is_none(), "the idle timer locked the vault");
+        assert!(
+            r.state.gate_job.is_none(),
+            "no prompt while another app is in front"
+        );
+        assert!(r.state.auto_unlock_pending);
+        // The focus callback consumes the arm through this exact call.
+        assert!(r.state.resume_gate_unlock());
+        assert_eq!(r.state.gate_job, Some(model::GateJob::Unlock));
+        assert!(!r.state.auto_unlock_pending);
         let _ = std::fs::remove_dir_all(dir);
     }
 
