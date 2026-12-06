@@ -305,7 +305,7 @@ fn set_pin_sheet(t: &AppTheme, k: &rune_kit::Kit, s: &State, vw: f32) -> El {
         // the gate the user chose.
         panel = panel
             .child(
-                text(i18n::t("gate.biometric"))
+                text(i18n::t(crate::gate::GateKind::Biometric.label()))
                     .font(crate::ui::HEADING)
                     .color(t.text),
             )

@@ -37,7 +37,7 @@ Windows 实现要点：
   生物识别。设置页和首次运行页因此使用「Windows Hello」而不是「生物识别」文案。
 - Rune 关闭了 winit 的拖放，也就没有 winit 在 UI 线程上的 `OleInitialize`；因此
   `gate::platform::windows_hello` 在第一次 WinRT 调用前自己 `CoInitializeEx`，并用 `Drop`
-  平衡 `CoUninitialize`。这是 `SECURITY.md` 所列审计过的 `unsafe` 小岛之一。
+  平衡 `CoUninitialize`。这是 `AGENTS.md` 所列审计过的 `unsafe` 小岛之一。
 - `cfg(test)` 下 `available()` 固定为 `false`：测试机即使配置了 Hello，首次运行测试仍绑定
   PIN，不会弹系统验证或改绑门禁。
 
