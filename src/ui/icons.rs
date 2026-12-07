@@ -70,22 +70,87 @@ pub fn plus(size: f32, c: Color) -> El {
     )
 }
 
-pub fn gear(size: f32, c: Color) -> El {
+/// The installed app's mark, reduced: a countdown ring around the keyhole shield
+/// (`assets/icons/app-icon.svg`), so the tab and the taskbar icon agree.
+///
+/// `behind` is the fill the icon sits on: the keyhole is punched in it, as in the app icon.
+pub fn vault(size: f32, c: Color, behind: Color) -> El {
+    let mid = size * 0.5;
+    let ring = size * 0.37;
+    let width = size * 0.07;
+    let track = c.alpha(0.16);
+    let arc: Vec<[f32; 2]> = (0..=24)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * 0.75 * i as f32 / 24.0;
+            [mid + ring * a.cos(), mid + ring * a.sin()]
+        })
+        .collect();
+    let shield = shield_points(mid, mid, size * 0.3, size * 0.37);
+    let keyhole = [mid, mid - size * 0.035];
+    let notch = [mid, mid + size * 0.06];
     stack(
         vec![
+            canvas_with(move |_, _| {
+                let mut shape = Shape::new().stroke_with(
+                    circle_points(mid, mid, ring, 40),
+                    false,
+                    width,
+                    rune::LineCap::Round,
+                    track,
+                );
+                shape = shape.stroke_with(arc.clone(), false, width, rune::LineCap::Round, c);
+                shape
+            })
+            .size(size, size)
+            .a11y_hidden(),
+            paint(shield, size, c),
+            stroke(vec![keyhole, notch], size, size * 0.052, behind),
+            paint(
+                circle_points(keyhole[0], keyhole[1], size * 0.042, 16),
+                size,
+                behind,
+            ),
+        ],
+        size,
+    )
+}
+
+/// A shield outline — eight points following the app mark's silhouette.
+fn shield_points(cx: f32, cy: f32, w: f32, h: f32) -> Vec<[f32; 2]> {
+    const UNIT: [(f32, f32); 8] = [
+        (0.0, -0.5),
+        (0.5, -0.317),
+        (0.5, -0.024),
+        (0.294, 0.415),
+        (0.0, 0.5),
+        (-0.294, 0.415),
+        (-0.5, -0.024),
+        (-0.5, -0.317),
+    ];
+    let mut points: Vec<[f32; 2]> = UNIT.iter().map(|(x, y)| [cx + x * w, cy + y * h]).collect();
+    points.push(points[0]);
+    points
+}
+
+/// Three rails with a knob on each — settings.
+pub fn sliders(size: f32, c: Color) -> El {
+    let rail = |y: f32, knob: f32| {
+        vec![
             stroke(
-                circle_points(size / 2.0, size / 2.0, size * 0.16, 20),
+                vec![[size * 0.14, size * y], [size * 0.86, size * y]],
                 size,
                 2.0,
                 c,
             ),
-            stroke(
-                circle_points(size / 2.0, size / 2.0, size * 0.36, 20),
+            paint(
+                circle_points(size * knob, size * y, size * 0.09, 16),
                 size,
-                1.5,
                 c,
             ),
-        ],
+        ]
+    };
+    stack(
+        [rail(0.24, 0.62), rail(0.5, 0.36), rail(0.76, 0.56)].concat(),
         size,
     )
 }
@@ -249,10 +314,7 @@ pub fn qr(size: f32, c: Color) -> El {
 pub fn scan(size: f32, c: Color) -> El {
     let corner = |points: [[f32; 2]; 3]| {
         stroke(
-            points
-                .iter()
-                .map(|[x, y]| [size * x, size * y])
-                .collect(),
+            points.iter().map(|[x, y]| [size * x, size * y]).collect(),
             size,
             1.6,
             c,

@@ -13,13 +13,14 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
     content = content.child(nav_item(
         "nav/codes",
         i18n::t("nav.codes"),
-        icons::shield(
+        icons::vault(
             26.0,
             if active == Screen::Codes {
                 t.brand
             } else {
                 t.muted
             },
+            t.surface,
         ),
         |s: &mut State| s.go(Screen::Codes),
     ));
@@ -39,12 +40,12 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
                 s.add = crate::model::AddForm::default();
                 s.go(Screen::Add);
             })
-            .child(icons::plus(24.0, t.on_brand)),
+            .child(icons::plus(30.0, t.on_brand)),
     );
     content = content.child(nav_item(
         "nav/settings",
         i18n::t("nav.settings"),
-        icons::gear(
+        icons::sliders(
             26.0,
             if active == Screen::Settings {
                 t.brand
