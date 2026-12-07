@@ -157,8 +157,8 @@ fn app() -> App<State> {
             // embedded face so Windows and other hosts never depend on a system font.
             rune::text::set_script_fonts([(b"Deva", "Noto Sans Devanagari")]);
             // Every off-thread job wakes the window once when its answer lands.
-            s.import_latest.set_waker(waker.clone());
-            s.sync_latest.set_waker(waker.clone());
+            s.net.import_latest.set_waker(waker.clone());
+            s.net.sync_latest.set_waker(waker.clone());
             s.add_image_latest.set_waker(waker.clone());
             s.gate.verdict.set_waker(waker.clone());
             s.gate.probe.set_waker(waker.clone());

@@ -141,12 +141,12 @@ impl State {
         }
         let path = self.credential_path();
         match vault_ref(&vault, &path) {
-            Ok(creds) => self.credentials = creds,
+            Ok(creds) => self.net.credentials = creds,
             Err(detail) => {
-                self.credentials = None;
+                self.net.credentials = None;
                 crate::diag::error("cloud/credentials", &detail);
-                self.sync_error = Some("cloud.error");
-                self.error_detail = Some(
+                self.net.sync_error = Some("cloud.error");
+                self.net.error_detail = Some(
                     "Saved Cloudflare credentials cannot be read on this device — import the token again."
                         .to_string(),
                 );
@@ -154,7 +154,7 @@ impl State {
         }
         // Opening the vault is a sync trigger. Without credentials the vault is
         // offline-complete and nothing is scheduled at all.
-        self.unlock_sync = self.credentials.is_some();
+        self.net.unlock_sync = self.net.credentials.is_some();
         self.vault = Some(vault);
         self.entries = entries;
         self.expire_trash_local(now_ms());
@@ -162,7 +162,7 @@ impl State {
         // Records left unpushed by the last session keep their dot and label honest
         // until the unlock round lands.
         if pending > 0 {
-            self.sync = SyncState::Pending(pending);
+            self.net.sync = SyncState::Pending(pending);
         }
         self.gate.auth_error = None;
         self.creating = false;
@@ -231,9 +231,9 @@ impl State {
     /// a network job is in flight, because the import worker writes `credentials.enc`
     /// after it returns.
     pub fn clear_local_data(&mut self) -> bool {
-        if self.cloud_busy || self.sync == SyncState::Running {
+        if self.net.cloud_busy || self.net.sync == SyncState::Running {
             self.confirm_clear_data = false;
-            self.error_detail = Some(crate::i18n::t("clear.busy").to_string());
+            self.net.error_detail = Some(crate::i18n::t("clear.busy").to_string());
             return false;
         }
         // A locked app has no Vault value, but the header still names the key to
@@ -301,19 +301,19 @@ impl State {
         self.confirm_cloud_empty = false;
         self.confirm_uri = None;
         self.confirm_clear_data = false;
-        self.credentials = None;
-        self.cloud_token = TextEdit::new("");
-        self.cloud_busy = false;
-        self.sync = SyncState::Idle;
-        self.sync_error = None;
-        self.sync_message = None;
-        self.error_detail = None;
-        self.device_count = 0;
-        self.last_sync_ms = 0;
-        self.unlock_sync = false;
-        self.edit_sync = false;
-        let _ = self.import_latest.take();
-        let _ = self.sync_latest.take();
+        self.net.credentials = None;
+        self.net.cloud_token = TextEdit::new("");
+        self.net.cloud_busy = false;
+        self.net.sync = SyncState::Idle;
+        self.net.sync_error = None;
+        self.net.sync_message = None;
+        self.net.error_detail = None;
+        self.net.device_count = 0;
+        self.net.last_sync_ms = 0;
+        self.net.unlock_sync = false;
+        self.net.edit_sync = false;
+        let _ = self.net.import_latest.take();
+        let _ = self.net.sync_latest.take();
         let _ = self.add_image_latest.take();
         self.gate.auth_error = (!ok).then_some("clear.failed");
         ok
@@ -337,12 +337,12 @@ impl State {
         self.lock_open = false;
         self.confirm_clear_data = false;
         // A round that is still on a worker has nothing to land into once the vault locks.
-        self.net_progress = None;
-        self.unlock_sync = false;
-        self.edit_sync = false;
-        self.net_step = (0, 0, 0);
-        if self.sync == SyncState::Running {
-            self.sync = SyncState::Idle;
+        self.net.net_progress = None;
+        self.net.unlock_sync = false;
+        self.net.edit_sync = false;
+        self.net.net_step = (0, 0, 0);
+        if self.net.sync == SyncState::Running {
+            self.net.sync = SyncState::Idle;
         }
         // The transfer symbol and preview hold raw seeds: none may survive a lock.
         self.reset_transfer_export();
@@ -432,11 +432,11 @@ impl State {
             }
         }
         if changed > 0 {
-            self.sync = SyncState::Pending(changed);
+            self.net.sync = SyncState::Pending(changed);
             // A round already in flight must not overwrite what was just written.
-            self.edit_seq += 1;
+            self.net.edit_seq += 1;
             // Add/delete/restore is a user action, not an idle trigger: sync it once now.
-            self.edit_sync = self.credentials.is_some();
+            self.net.edit_sync = self.net.credentials.is_some();
         }
         Ok(())
     }
@@ -446,7 +446,7 @@ impl State {
     /// the toast (when the handler has a window clock) and the detail line.
     pub fn persist_or_report(&mut self, clock: Option<f64>) {
         if let Err(e) = self.persist() {
-            self.error_detail = Some(e);
+            self.net.error_detail = Some(e);
             if let Some(clock) = clock {
                 self.toast = Some(crate::i18n::t("vault.save_failed").to_string());
                 self.toast_until = clock + 4.0;
@@ -642,7 +642,7 @@ impl State {
             e.dirty = true;
         }
         if let Err(e) = self.persist() {
-            self.error_detail = Some(e);
+            self.net.error_detail = Some(e);
         }
         self.edit_key = None;
         self.screen = Screen::Codes;

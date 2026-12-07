@@ -49,6 +49,71 @@ pub struct Transfer {
     pub qr_drag: Option<QrDrag>,
 }
 
+/// Off-thread import/sync state: the round in flight, its published progress and the
+/// credential it runs with.
+pub struct Net {
+    pub sync: SyncState,
+    /// Set when the vault opens or the cloud screen opens with credentials configured:
+    /// one round is due. Consumed by `tick`, which is where time-driven work belongs.
+    pub unlock_sync: bool,
+    /// Set by `persist` when a local add/delete/restore landed with credentials configured,
+    /// and by a successful token import. An explicit edit or a fresh token syncs at once,
+    /// bypassing the unlock/focus throttle.
+    pub edit_sync: bool,
+    pub sync_error: Option<&'static str>,
+    /// Catalogue key, not translated text: switching language must retranslate it.
+    pub sync_message: Option<&'static str>,
+    /// Human-readable cause of the last failure, also written to the diagnostic log.
+    pub error_detail: Option<String>,
+    /// Stage the running network job last published; read lock-free every tick so the
+    /// UI can say what it is waiting on instead of showing a frozen window.
+    pub net_progress: Option<crate::cloud::Progress>,
+    /// Last stage tuple already drawn, so `tick` only reports a change once.
+    pub net_step: (u8, u8, u8),
+    /// Wall-clock ms the running job started, for the elapsed-time line.
+    pub net_started_ms: i64,
+    /// Bumped by every persisted local change: a sync that started earlier must not
+    /// overwrite an edit made while it was in flight.
+    pub edit_seq: u64,
+    /// `edit_seq` when the running round started.
+    pub sync_seq: u64,
+    pub last_sync_ms: i64,
+    pub credentials: Option<Credentials>,
+    pub cloud_token: TextEdit,
+    pub cloud_busy: bool,
+    pub import_seq: u64,
+    pub device_count: usize,
+    /// Import and sync run off the UI thread; results land here and are taken in `poll`.
+    pub import_latest: rune::Latest<Result<Credentials, crate::cloud::ImportError>>,
+    pub sync_latest: rune::Latest<Result<crate::cloud::SyncReport, String>>,
+}
+
+impl Default for Net {
+    fn default() -> Self {
+        Self {
+            sync: SyncState::Idle,
+            unlock_sync: false,
+            edit_sync: false,
+            sync_error: None,
+            sync_message: None,
+            error_detail: None,
+            net_progress: None,
+            net_step: (0, 0, 0),
+            net_started_ms: 0,
+            edit_seq: 0,
+            sync_seq: 0,
+            last_sync_ms: 0,
+            credentials: None,
+            cloud_token: TextEdit::new(""),
+            cloud_busy: false,
+            import_seq: 0,
+            device_count: 0,
+            import_latest: rune::Latest::default(),
+            sync_latest: rune::Latest::default(),
+        }
+    }
+}
+
 pub struct State {
     pub screen: Screen,
     pub return_to: Screen,
@@ -95,40 +160,7 @@ pub struct State {
     /// offset lives only as long as its node, so returning from a subpage (About, Trash,
     /// Cloud, Backup) has to put the list back from state instead of starting at the top.
     pub settings_scroll: rune::Live<f32>,
-    pub sync: SyncState,
-    /// Set when the vault opens or the cloud screen opens with credentials configured:
-    /// one round is due. Consumed by `tick`, which is where time-driven work belongs.
-    pub unlock_sync: bool,
-    /// Set by `persist` when a local add/delete/restore landed with credentials configured,
-    /// and by a successful token import. An explicit edit or a fresh token syncs at once,
-    /// bypassing the unlock/focus throttle.
-    pub edit_sync: bool,
-    pub sync_error: Option<&'static str>,
-    /// Catalogue key, not translated text: switching language must retranslate it.
-    pub sync_message: Option<&'static str>,
-    /// Human-readable cause of the last failure, also written to the diagnostic log.
-    pub error_detail: Option<String>,
-    /// Stage the running network job last published; read lock-free every tick so the
-    /// UI can say what it is waiting on instead of showing a frozen window.
-    pub net_progress: Option<crate::cloud::Progress>,
-    /// Last stage tuple already drawn, so `tick` only reports a change once.
-    pub net_step: (u8, u8, u8),
-    /// Wall-clock ms the running job started, for the elapsed-time line.
-    pub net_started_ms: i64,
-    /// Bumped by every persisted local change: a sync that started earlier must not
-    /// overwrite an edit made while it was in flight.
-    pub edit_seq: u64,
-    /// `edit_seq` when the running round started.
-    pub sync_seq: u64,
-    pub last_sync_ms: i64,
-    pub credentials: Option<Credentials>,
-    pub cloud_token: TextEdit,
-    pub cloud_busy: bool,
-    pub import_seq: u64,
-    pub device_count: usize,
-    /// Import and sync run off the UI thread; results land here and are taken in `poll`.
-    pub import_latest: rune::Latest<Result<Credentials, crate::cloud::ImportError>>,
-    pub sync_latest: rune::Latest<Result<crate::cloud::SyncReport, String>>,
+    pub net: Net,
     /// Decoding an image picked or pasted on the add form off the UI thread: `Ok` is the QR
     /// payload, `Err` an i18n key shown in the form's notice. Taken in `poll`.
     pub add_image_latest: rune::Latest<Result<String, &'static str>>,
@@ -266,25 +298,7 @@ impl State {
             lang_open: false,
             lock_open: false,
             settings_scroll: rune::Live::new(0.0),
-            sync: SyncState::Idle,
-            unlock_sync: false,
-            edit_sync: false,
-            sync_error: None,
-            sync_message: None,
-            error_detail: None,
-            net_progress: None,
-            net_step: (0, 0, 0),
-            net_started_ms: 0,
-            edit_seq: 0,
-            sync_seq: 0,
-            last_sync_ms: 0,
-            credentials: None,
-            cloud_token: TextEdit::new(""),
-            cloud_busy: false,
-            import_seq: 0,
-            device_count: 0,
-            import_latest: rune::Latest::default(),
-            sync_latest: rune::Latest::default(),
+            net: Net::default(),
             add_image_latest: rune::Latest::default(),
             transfer: Transfer::default(),
             scan: ScanSession::default(),
@@ -370,8 +384,8 @@ impl State {
     /// in and out of the screen is not a request loop.
     pub fn open_cloud(&mut self) {
         self.go(Screen::Cloud);
-        if self.credentials.is_some() {
-            self.unlock_sync = true;
+        if self.net.credentials.is_some() {
+            self.net.unlock_sync = true;
         }
     }
 
@@ -459,18 +473,18 @@ impl State {
             }
             // An edit-triggered round is not throttled like focus/unlock: the user just
             // changed the vault, so push it as soon as nothing else is in flight.
-            if self.edit_sync && !self.net_busy() {
-                self.edit_sync = false;
+            if self.net.edit_sync && !self.net_busy() {
+                self.net.edit_sync = false;
                 self.request_sync(clock);
                 changed = true;
             }
         }
         // A running network job publishes its stage through atomics; the hourly-ish tick
         // above already redraws once a second, so this costs one load and no extra frames.
-        if let Some(progress) = &self.net_progress {
+        if let Some(progress) = &self.net.net_progress {
             let step = progress.step();
-            if step != self.net_step {
-                self.net_step = step;
+            if step != self.net.net_step {
+                self.net.net_step = step;
                 changed = true;
             }
         }

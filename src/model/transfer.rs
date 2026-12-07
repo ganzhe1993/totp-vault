@@ -4,10 +4,10 @@ impl State {
     /// Colour of the dot between an account name and its issuer: that entry's cloud
     /// backup state. Local-only stays neutral, unsynced changes warn, blocked syncs fail.
     pub fn backup_color(&self, e: &Entry, t: &crate::theme::AppTheme) -> rune::Color {
-        if self.credentials.is_none() {
+        if self.net.credentials.is_none() {
             return t.line_strong;
         }
-        match self.sync {
+        match self.net.sync {
             SyncState::Blocked | SyncState::Conflict(_) => t.danger,
             SyncState::Pending(_) | SyncState::Running => t.warn,
             SyncState::Idle if e.dirty => t.warn,
@@ -33,7 +33,7 @@ impl State {
                 true
             }
             Err(_) => {
-                self.sync_message = Some("backup.empty");
+                self.net.sync_message = Some("backup.empty");
                 false
             }
         }

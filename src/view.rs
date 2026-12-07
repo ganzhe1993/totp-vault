@@ -245,8 +245,8 @@ fn remove_cred_sheet(t: &AppTheme, vw: f32) -> El {
                 |s: &mut State| {
                     let path = s.credential_path();
                     crate::cloud::delete_credentials(&path);
-                    s.credentials = None;
-                    s.sync = crate::model::SyncState::Idle;
+                    s.net.credentials = None;
+                    s.net.sync = crate::model::SyncState::Idle;
                     s.confirm_remove_cred = false;
                     s.open_cloud();
                 },

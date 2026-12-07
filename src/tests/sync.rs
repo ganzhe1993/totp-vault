@@ -9,7 +9,7 @@ fn opening_the_vault_with_credentials_owes_one_sync_round() {
     state.vault = None;
     state.gate.platform = Some(true);
     assert!(open_with_os(&mut state));
-    assert!(state.credentials.is_none());
+    assert!(state.net.credentials.is_none());
     assert!(
         !state.sync_due_after_unlock(),
         "a local-only vault must not schedule a round"
@@ -29,10 +29,10 @@ fn opening_the_vault_with_credentials_owes_one_sync_round() {
     .unwrap();
 
     state.lock();
-    assert!(!state.unlock_sync, "locking drops the round that never ran");
+    assert!(!state.net.unlock_sync, "locking drops the round that never ran");
     state.gate.platform = Some(true);
     assert!(open_with_os(&mut state));
-    assert!(state.credentials.is_some());
+    assert!(state.net.credentials.is_some());
     assert!(
         state.sync_due_after_unlock(),
         "a configured device owes a round on unlock"
@@ -47,27 +47,27 @@ fn unlock_round_is_skipped_when_fresh_or_already_running() {
     let (vault, _key) = totpvault_vault::v2::Vault::create(&vault_path).unwrap();
     let mut state = State::with_fixtures_at(dir.join("prefs.json"));
     state.vault = Some(vault);
-    state.credentials = Some(model::Credentials {
+    state.net.credentials = Some(model::Credentials {
         account_id: "account-fixture".into(),
         database_id: "database-fixture".into(),
         database_name: "totp-vault-998".into(),
     });
-    state.unlock_sync = true;
+    state.net.unlock_sync = true;
 
-    state.last_sync_ms = model::now_ms();
+    state.net.last_sync_ms = model::now_ms();
     assert!(
         !state.sync_due_after_unlock(),
         "auto-lock then straight back in is not a new round"
     );
 
-    state.last_sync_ms = 0;
-    state.sync = model::SyncState::Running;
+    state.net.last_sync_ms = 0;
+    state.net.sync = model::SyncState::Running;
     assert!(
         !state.sync_due_after_unlock(),
         "a round in flight absorbs the request"
     );
 
-    state.sync = model::SyncState::Idle;
+    state.net.sync = model::SyncState::Idle;
     assert!(state.sync_due_after_unlock());
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -83,12 +83,12 @@ fn opening_the_cloud_screen_schedules_a_round() {
     let mut state = State::with_fixtures_at(dir.join("prefs.json"));
     state.vault_path = vault_path;
     state.vault = Some(vault);
-    state.credentials = Some(model::Credentials {
+    state.net.credentials = Some(model::Credentials {
         account_id: "account-fixture".into(),
         database_id: "database-fixture".into(),
         database_name: "totp-vault-998".into(),
     });
-    state.last_sync_ms = 0;
+    state.net.last_sync_ms = 0;
     state.open_cloud();
     assert_eq!(state.screen, Screen::Cloud);
     assert!(
@@ -96,17 +96,17 @@ fn opening_the_cloud_screen_schedules_a_round() {
         "entering the page asks for fresh numbers"
     );
 
-    state.unlock_sync = false;
-    state.last_sync_ms = model::now_ms();
+    state.net.unlock_sync = false;
+    state.net.last_sync_ms = model::now_ms();
     state.open_cloud();
     assert!(
         !state.sync_due_after_unlock(),
         "a round just landed; the page is already fresh"
     );
 
-    state.credentials = None;
-    state.unlock_sync = false;
-    state.last_sync_ms = 0;
+    state.net.credentials = None;
+    state.net.unlock_sync = false;
+    state.net.last_sync_ms = 0;
     state.open_cloud();
     assert!(
         !state.sync_due_after_unlock(),
@@ -128,20 +128,20 @@ fn import_returns_before_any_network_work_and_lands_through_poll() {
     state.vault = Some(vault);
     state.screen = Screen::Cloud;
     // Whitespace only: rejected without a single request, so the test never dials out.
-    state.cloud_token = rune::TextEdit::new("   ");
+    state.net.cloud_token = rune::TextEdit::new("   ");
     let mut r = rt(state);
 
     r.state.request_import(0.0);
     assert!(
-        r.state.cloud_busy,
+        r.state.net.cloud_busy,
         "the handler must return with the job still in flight"
     );
     assert!(
-        r.state.sync_error.is_none(),
+        r.state.net.sync_error.is_none(),
         "no request may be attempted on the UI thread"
     );
     assert!(
-        r.state.net_progress.is_some(),
+        r.state.net.net_progress.is_some(),
         "a running job must publish its stage"
     );
     assert!(r.state.net_busy());
@@ -152,17 +152,17 @@ fn import_returns_before_any_network_work_and_lands_through_poll() {
 
     for _ in 0..240 {
         r.frame(1.0 / 60.0);
-        if r.state.sync_error.is_some() {
+        if r.state.net.sync_error.is_some() {
             break;
         }
     }
     assert_eq!(
-        r.state.sync_error,
+        r.state.net.sync_error,
         Some("cloud.invalid_token"),
         "the worker's answer lands in poll"
     );
-    assert!(!r.state.cloud_busy);
-    assert!(r.state.net_progress.is_none());
+    assert!(!r.state.net.cloud_busy);
+    assert!(r.state.net.net_progress.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -179,7 +179,7 @@ fn a_successful_import_schedules_a_round_immediately() {
     state.vault_path = vault_path;
     state.vault = Some(vault);
     state.screen = Screen::Cloud;
-    state.import_latest.request((), |_| {
+    state.net.import_latest.request((), |_| {
         Ok(model::Credentials {
             account_id: "account-fixture".into(),
             database_id: "database-fixture".into(),
@@ -189,16 +189,16 @@ fn a_successful_import_schedules_a_round_immediately() {
     let mut r = rt(state);
     for _ in 0..240 {
         r.frame(1.0 / 60.0);
-        if r.state.sync_error.is_some() {
+        if r.state.net.sync_error.is_some() {
             break;
         }
     }
     assert!(
-        r.state.credentials.is_some(),
+        r.state.net.credentials.is_some(),
         "the import answer lands in poll"
     );
     assert_eq!(
-        r.state.sync_error,
+        r.state.net.sync_error,
         Some("cloud.invalid_token"),
         "a round started at once; it blocked on the missing local credential file"
     );
@@ -215,7 +215,7 @@ fn editing_the_vault_schedules_a_cloud_round() {
     let mut state = State::with_fixtures_at(dir.join("prefs.json"));
     state.vault_path = vault_path;
     state.vault = Some(vault);
-    state.credentials = Some(model::Credentials {
+    state.net.credentials = Some(model::Credentials {
         account_id: "a".into(),
         database_id: "d".into(),
         database_name: "db".into(),
@@ -224,19 +224,19 @@ fn editing_the_vault_schedules_a_cloud_round() {
     state.add.secret = rune::TextEdit::new("2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q");
     state.add_entry().unwrap();
     state.persist().unwrap();
-    assert!(state.edit_sync, "an add asks for a round");
+    assert!(state.net.edit_sync, "an add asks for a round");
 
     let mut r = rt(state);
     // No readable credentials on this device: the round blocks without dialing out.
     for _ in 0..3 {
         r.frame(1.0 / 60.0);
     }
-    assert!(!r.state.edit_sync, "the ask is consumed exactly once");
-    assert_eq!(r.state.sync, model::SyncState::Blocked);
+    assert!(!r.state.net.edit_sync, "the ask is consumed exactly once");
+    assert_eq!(r.state.net.sync, model::SyncState::Blocked);
 
     r.state.soft_delete(&fixture_key(1), 0.0);
     r.state.persist().unwrap();
-    assert!(r.state.edit_sync, "a delete asks for a round too");
+    assert!(r.state.net.edit_sync, "a delete asks for a round too");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -248,16 +248,16 @@ fn a_round_does_not_undo_an_edit_persisted_while_it_ran() {
     let (vault, _key) = totpvault_vault::v2::Vault::create(&dir.join("vault.dat")).unwrap();
     let mut state = State::with_fixtures_at(dir.join("prefs.json"));
     state.vault = Some(vault);
-    state.sync = model::SyncState::Running;
-    state.sync_seq = 1;
-    state.edit_seq = 2;
+    state.net.sync = model::SyncState::Running;
+    state.net.sync_seq = 1;
+    state.net.edit_seq = 2;
     let mut stale = state.entries[1].clone();
     stale.hlc.wall = 1;
     let mut local = state.entries[1].clone();
     local.plain.name = "renamed".into();
     local.hlc.wall = 9;
     state.entries[1] = local;
-    state.sync_latest.request((), move |_| {
+    state.net.sync_latest.request((), move |_| {
         Ok(crate::cloud::SyncReport {
             entries: vec![stale],
             deleted: Vec::new(),
@@ -271,12 +271,12 @@ fn a_round_does_not_undo_an_edit_persisted_while_it_ran() {
     let mut r = rt(state);
     for _ in 0..120 {
         r.frame(1.0 / 60.0);
-        if r.state.sync == model::SyncState::Idle {
+        if r.state.net.sync == model::SyncState::Idle {
             break;
         }
     }
     assert_eq!(
-        r.state.sync,
+        r.state.net.sync,
         model::SyncState::Idle,
         "the injected round landed"
     );
@@ -309,10 +309,10 @@ fn a_synced_round_is_persisted_across_a_relock() {
         .encrypt(&plain, &account, 1, (900, 0, "other-device".into()))
         .unwrap();
     let entry = model::Entry::from_record(state.vault.as_ref().unwrap(), &record).unwrap();
-    state.sync = model::SyncState::Running;
-    state.sync_seq = state.edit_seq;
+    state.net.sync = model::SyncState::Running;
+    state.net.sync_seq = state.net.edit_seq;
     let landed = account.clone();
-    state.sync_latest.request((), move |_| {
+    state.net.sync_latest.request((), move |_| {
         Ok(crate::cloud::SyncReport {
             entries: vec![entry],
             deleted: Vec::new(),
@@ -326,12 +326,12 @@ fn a_synced_round_is_persisted_across_a_relock() {
     let mut r = rt(state);
     for _ in 0..120 {
         r.frame(1.0 / 60.0);
-        if r.state.sync == model::SyncState::Idle {
+        if r.state.net.sync == model::SyncState::Idle {
             break;
         }
     }
     assert_eq!(
-        r.state.sync,
+        r.state.net.sync,
         model::SyncState::Idle,
         "the injected round landed"
     );
@@ -362,10 +362,10 @@ fn a_remote_delete_is_not_resurrected_by_the_local_file() {
     state.add_entry().unwrap();
     state.persist().unwrap();
     let key = state.entries[0].key.clone();
-    state.sync = model::SyncState::Running;
-    state.sync_seq = state.edit_seq;
+    state.net.sync = model::SyncState::Running;
+    state.net.sync_seq = state.net.edit_seq;
     let deleted = key.clone();
-    state.sync_latest.request((), move |_| {
+    state.net.sync_latest.request((), move |_| {
         Ok(crate::cloud::SyncReport {
             entries: Vec::new(),
             deleted: vec![deleted],
@@ -379,7 +379,7 @@ fn a_remote_delete_is_not_resurrected_by_the_local_file() {
     let mut r = rt(state);
     for _ in 0..120 {
         r.frame(1.0 / 60.0);
-        if r.state.sync == model::SyncState::Idle {
+        if r.state.net.sync == model::SyncState::Idle {
             break;
         }
     }
@@ -544,7 +544,7 @@ fn progress_card_names_the_stage_and_warns_when_slow() {
         "a 14s wait must say it is still working"
     );
 
-    r.state.net_started_ms = model::now_ms();
+    r.state.net.net_started_ms = model::now_ms();
     settle(&mut r);
     assert!(
         r.find("cloud/progress/slow").is_none(),
@@ -590,7 +590,7 @@ fn backup_dot_reflects_cloud_state() {
     let t = theme(true);
     let e = &state.entries[0];
     assert_eq!(state.backup_color(e, &t), t.line_strong);
-    state.credentials = Some(model::Credentials {
+    state.net.credentials = Some(model::Credentials {
         account_id: "a".into(),
         database_id: "d".into(),
         database_name: "db".into(),
@@ -599,6 +599,6 @@ fn backup_dot_reflects_cloud_state() {
     let mut dirty = state.entries[1].clone();
     dirty.dirty = true;
     assert_eq!(state.backup_color(&dirty, &t), t.warn);
-    state.sync = model::SyncState::Blocked;
+    state.net.sync = model::SyncState::Blocked;
     assert_eq!(state.backup_color(e, &t), t.danger);
 }

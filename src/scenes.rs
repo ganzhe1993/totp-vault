@@ -209,32 +209,32 @@ pub(crate) fn scene_cloud_off(s: &mut State) {
 
 pub(crate) fn scene_cloud_error(s: &mut State) {
     scene_cloud_off(s);
-    s.sync_error = Some("cloud.invalid_token");
-    s.error_detail = Some("GET /accounts: forbidden: token lacks the required permission".into());
+    s.net.sync_error = Some("cloud.invalid_token");
+    s.net.error_detail = Some("GET /accounts: forbidden: token lacks the required permission".into());
 }
 
 pub(crate) fn scene_cloud_on(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Cloud;
-    s.credentials = Some(model::Credentials {
+    s.net.credentials = Some(model::Credentials {
         account_id: "account-fixture".into(),
         database_id: "database-fixture".into(),
         database_name: "totp-vault-998".into(),
     });
-    s.last_sync_ms = model::now_ms() - 120_000;
-    s.device_count = 3;
+    s.net.last_sync_ms = model::now_ms() - 120_000;
+    s.net.device_count = 3;
 }
 
 pub(crate) fn scene_cloud_blocked(s: &mut State) {
     scene_cloud_on(s);
-    s.sync = model::SyncState::Blocked;
+    s.net.sync = model::SyncState::Blocked;
 }
 
 /// Import in flight: the progress card stands in for the old silent freeze.
 pub(crate) fn scene_cloud_importing(s: &mut State) {
     scene_cloud_off(s);
-    s.cloud_token = rune::TextEdit::new("cf-token-fixture");
-    s.cloud_busy = true;
+    s.net.cloud_token = rune::TextEdit::new("cf-token-fixture");
+    s.net.cloud_busy = true;
     start_progress(s, crate::cloud::stage::PROBE, 2, 5, 9);
 }
 
@@ -243,9 +243,9 @@ pub(crate) fn scene_cloud_syncing(s: &mut State) {
     scene_codes(s);
     linked_cloud(s);
     s.screen = Screen::Cloud;
-    s.last_sync_ms = model::now_ms() - 120_000;
-    s.device_count = 3;
-    s.sync = model::SyncState::Running;
+    s.net.last_sync_ms = model::now_ms() - 120_000;
+    s.net.device_count = 3;
+    s.net.sync = model::SyncState::Running;
     start_progress(s, crate::cloud::stage::PUSH, 0, 0, 14);
 }
 
@@ -253,9 +253,9 @@ pub(crate) fn scene_cloud_syncing(s: &mut State) {
 pub(crate) fn start_progress(s: &mut State, stage: u8, index: u8, total: u8, elapsed_secs: i64) {
     let progress = crate::cloud::Progress::new();
     progress.set_counted(stage, index, total);
-    s.net_progress = Some(progress);
-    s.net_step = (stage, index, total);
-    s.net_started_ms = model::now_ms() - elapsed_secs * 1000;
+    s.net.net_progress = Some(progress);
+    s.net.net_step = (stage, index, total);
+    s.net.net_started_ms = model::now_ms() - elapsed_secs * 1000;
 }
 
 pub(crate) fn scene_backup(s: &mut State) {
@@ -392,7 +392,7 @@ pub(crate) fn scene_about(s: &mut State) {
 }
 
 pub(crate) fn linked_cloud(s: &mut State) {
-    s.credentials = Some(model::Credentials {
+    s.net.credentials = Some(model::Credentials {
         account_id: "account-fixture".into(),
         database_id: "database-fixture".into(),
         database_name: "totp-vault-998".into(),
@@ -402,26 +402,26 @@ pub(crate) fn linked_cloud(s: &mut State) {
 pub(crate) fn scene_sync_idle(s: &mut State) {
     scene_codes(s);
     linked_cloud(s);
-    s.sync = model::SyncState::Idle;
+    s.net.sync = model::SyncState::Idle;
 }
 
 pub(crate) fn scene_sync_pending(s: &mut State) {
     scene_codes(s);
     linked_cloud(s);
-    s.sync = model::SyncState::Pending(1);
+    s.net.sync = model::SyncState::Pending(1);
     s.entries[1].dirty = true;
 }
 
 pub(crate) fn scene_sync_conflict(s: &mut State) {
     scene_codes(s);
     linked_cloud(s);
-    s.sync = model::SyncState::Conflict(2);
+    s.net.sync = model::SyncState::Conflict(2);
 }
 
 pub(crate) fn scene_sync_offline(s: &mut State) {
     scene_codes(s);
     linked_cloud(s);
-    s.sync = model::SyncState::Blocked;
+    s.net.sync = model::SyncState::Blocked;
 }
 
 pub(crate) fn scene_zh(s: &mut State) {

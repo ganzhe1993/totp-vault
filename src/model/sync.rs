@@ -2,7 +2,7 @@ use super::*;
 
 impl State {
     pub fn sync_label(&self) -> &'static str {
-        match self.sync {
+        match self.net.sync {
             SyncState::Idle => "cloud.synced",
             SyncState::Pending(_) => "cloud.pending",
             SyncState::Running => "cloud.running",
@@ -22,9 +22,9 @@ impl State {
     pub fn request_import(&mut self, clock: f64) {
         use crate::cloud::{Progress, VaultInfo};
         self.touch(clock);
-        self.sync_error = None;
-        self.error_detail = None;
-        if self.cloud_busy {
+        self.net.sync_error = None;
+        self.net.error_detail = None;
+        if self.net.cloud_busy {
             return;
         }
         let Some(vault) = self.vault.clone() else {
@@ -35,46 +35,46 @@ impl State {
             kdf_salt: vault.key_material().kdf_salt_b64(),
             key_epoch: vault.key_epoch(),
         };
-        let token = Zeroizing::new(self.cloud_token.text.clone());
-        self.cloud_token = TextEdit::new("");
+        let token = Zeroizing::new(self.net.cloud_token.text.clone());
+        self.net.cloud_token = TextEdit::new("");
         let path = self.credential_path();
         let progress = Progress::new();
-        self.cloud_busy = true;
-        self.net_progress = Some(progress.clone());
-        self.net_step = (0, 0, 0);
-        self.net_started_ms = now_ms();
-        self.import_seq += 1;
-        self.import_latest.request((), move |_| {
+        self.net.cloud_busy = true;
+        self.net.net_progress = Some(progress.clone());
+        self.net.net_step = (0, 0, 0);
+        self.net.net_started_ms = now_ms();
+        self.net.import_seq += 1;
+        self.net.import_latest.request((), move |_| {
             crate::cloud::import_and_store(&token, &info, &vault, &path, &progress)
         });
     }
 
     /// Called from `poll`: land a finished import and redraw once.
     pub fn take_import_result(&mut self, tx: &mut rune::Tx) -> bool {
-        let Some(result) = self.import_latest.take() else {
+        let Some(result) = self.net.import_latest.take() else {
             return false;
         };
-        self.cloud_busy = false;
-        self.net_progress = None;
-        self.net_step = (0, 0, 0);
+        self.net.cloud_busy = false;
+        self.net.net_progress = None;
+        self.net.net_step = (0, 0, 0);
         match result {
             Ok(creds) => {
-                self.credentials = Some(creds);
-                self.sync = SyncState::Idle;
-                self.sync_message = None;
-                self.sync_error = None;
-                self.error_detail = None;
+                self.net.credentials = Some(creds);
+                self.net.sync = SyncState::Idle;
+                self.net.sync_message = None;
+                self.net.sync_error = None;
+                self.net.error_detail = None;
                 // Entering a token is the user asking for the cloud's data: pull it in
                 // right away instead of waiting for the next unlock/focus trigger. This
                 // reuses the unthrottled edit path, so the 30 s gap does not apply.
-                self.edit_sync = true;
+                self.net.edit_sync = true;
                 // No screen change: the import was started from the cloud screen, and a
                 // user who navigated away meanwhile should not be pulled back.
             }
             // The worker already logged the stage detail; the UI only needs the label.
             Err(err) => {
-                self.sync_error = Some(err.key);
-                self.error_detail = Some(err.detail);
+                self.net.sync_error = Some(err.key);
+                self.net.error_detail = Some(err.detail);
             }
         }
         tx.instant();
@@ -86,21 +86,21 @@ impl State {
     /// without a network.
     pub(crate) fn sync_allowed(&self) -> bool {
         self.vault.is_some()
-            && self.credentials.is_some()
+            && self.net.credentials.is_some()
             && !self.net_busy()
-            && !(self.last_sync_ms != 0 && now_ms() - self.last_sync_ms < UNLOCK_SYNC_GAP_MS)
+            && !(self.net.last_sync_ms != 0 && now_ms() - self.net.last_sync_ms < UNLOCK_SYNC_GAP_MS)
     }
 
     /// Whether a round is due because the vault just opened.
     pub fn sync_due_after_unlock(&self) -> bool {
-        self.unlock_sync && self.sync_allowed()
+        self.net.unlock_sync && self.sync_allowed()
     }
 
     /// Called from `tick`: start the unlock round at most once per unlock. A failure lands
     /// in `take_sync_result` like any other round and leaves local data untouched.
     pub fn sync_after_unlock(&mut self, clock: f64) -> bool {
         let due = self.sync_due_after_unlock();
-        self.unlock_sync = false;
+        self.net.unlock_sync = false;
         if !due {
             return false;
         }
@@ -121,11 +121,11 @@ impl State {
     pub fn request_sync(&mut self, clock: f64) {
         use crate::cloud::{load_secrets, Progress};
         self.touch(clock);
-        self.sync_message = None;
-        if self.sync == SyncState::Running {
+        self.net.sync_message = None;
+        if self.net.sync == SyncState::Running {
             return;
         }
-        let Some(creds) = self.credentials.clone() else {
+        let Some(creds) = self.net.credentials.clone() else {
             return;
         };
         let Some(vault) = self.vault.clone() else {
@@ -137,55 +137,55 @@ impl State {
             Err(_) => {
                 let detail = "no readable encrypted credentials on this device".to_string();
                 crate::diag::error("cloud/secrets", &detail);
-                self.sync = SyncState::Blocked;
-                self.sync_error = Some("cloud.invalid_token");
-                self.error_detail = Some(detail);
+                self.net.sync = SyncState::Blocked;
+                self.net.sync_error = Some("cloud.invalid_token");
+                self.net.error_detail = Some(detail);
                 return;
             }
         };
         let token = Zeroizing::new(secrets.token);
-        self.sync_seq = self.edit_seq;
+        self.net.sync_seq = self.net.edit_seq;
         // This round's snapshot carries every change persisted so far, so a pending
         // edit-triggered round would only repeat it.
-        self.edit_sync = false;
+        self.net.edit_sync = false;
         let (entries, device_id) = (self.entries.clone(), self.device_id.clone());
         let progress = Progress::new();
-        self.sync = SyncState::Running;
-        self.net_progress = Some(progress.clone());
-        self.net_step = (0, 0, 0);
-        self.net_started_ms = now_ms();
-        self.sync_latest.request((), move |_| {
+        self.net.sync = SyncState::Running;
+        self.net.net_progress = Some(progress.clone());
+        self.net.net_step = (0, 0, 0);
+        self.net.net_started_ms = now_ms();
+        self.net.sync_latest.request((), move |_| {
             crate::cloud::sync_once(&vault, entries, &creds, &token, &device_id, &progress)
         });
     }
 
     /// Called from `poll`: merge a finished round into the visible list and redraw once.
     pub fn take_sync_result(&mut self, tx: &mut rune::Tx) -> bool {
-        let Some(result) = self.sync_latest.take() else {
+        let Some(result) = self.net.sync_latest.take() else {
             return false;
         };
-        self.net_progress = None;
-        self.net_step = (0, 0, 0);
+        self.net.net_progress = None;
+        self.net.net_step = (0, 0, 0);
         // A vault that locked while the round ran must not be repopulated from it.
         if self.vault.is_none() {
-            self.sync = SyncState::Idle;
+            self.net.sync = SyncState::Idle;
             tx.instant();
             return true;
         }
         match result {
             Ok(report) => {
                 self.apply_sync(report);
-                self.sync = SyncState::Idle;
-                self.last_sync_ms = now_ms();
-                self.sync_message = None;
-                self.sync_error = None;
-                self.error_detail = None;
+                self.net.sync = SyncState::Idle;
+                self.net.last_sync_ms = now_ms();
+                self.net.sync_message = None;
+                self.net.sync_error = None;
+                self.net.error_detail = None;
             }
             Err(e) => {
-                self.sync = SyncState::Blocked;
-                self.sync_error = Some(crate::cloud::sync_error_key(&e));
-                self.error_detail = Some(e);
-                self.sync_message = Some("cloud.blocked");
+                self.net.sync = SyncState::Blocked;
+                self.net.sync_error = Some(crate::cloud::sync_error_key(&e));
+                self.net.error_detail = Some(e);
+                self.net.sync_message = Some("cloud.blocked");
             }
         }
         tx.instant();
@@ -197,7 +197,7 @@ impl State {
     /// merged records are written back to the vault: a pulled account, a conflict copy
     /// or a remote delete that only lives in memory would vanish on the next unlock.
     pub(crate) fn apply_sync(&mut self, report: crate::cloud::SyncReport) {
-        self.device_count = report.device_count;
+        self.net.device_count = report.device_count;
         // A purge may have landed while a sheet or the code screen was open. Drop
         // every reference to it before the list is replaced; the marker itself stays
         // in `entries`, hidden from the trash and the account list.
@@ -226,7 +226,7 @@ impl State {
                 self.swipe = None;
             }
         }
-        let untouched = self.edit_seq == self.sync_seq;
+        let untouched = self.net.edit_seq == self.net.sync_seq;
         let mut records = report.records;
         if untouched {
             self.entries = report.entries;
@@ -268,20 +268,20 @@ impl State {
 
     /// Whether a network job is in flight, whichever screen started it.
     pub fn net_busy(&self) -> bool {
-        self.cloud_busy || self.sync == SyncState::Running
+        self.net.cloud_busy || self.net.sync == SyncState::Running
     }
 
     /// Seconds the running job has spent so far; 0 when nothing is running.
     pub fn net_elapsed(&self) -> i64 {
-        if !self.net_busy() || self.net_started_ms == 0 {
+        if !self.net_busy() || self.net.net_started_ms == 0 {
             return 0;
         }
-        (now_ms() - self.net_started_ms).max(0) / 1000
+        (now_ms() - self.net.net_started_ms).max(0) / 1000
     }
 
     /// The one-line description of what the worker is doing right now.
     pub fn net_label(&self) -> String {
-        let (code, index, total) = self.net_step;
+        let (code, index, total) = self.net.net_step;
         if code == 0 {
             return crate::i18n::t("cloud.connecting").to_string();
         }

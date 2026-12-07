@@ -128,7 +128,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             "settings/cloud",
             i18n::t("settings.cloud"),
             Some(
-                if s.credentials.is_some() {
+                if s.net.credentials.is_some() {
                     i18n::t("cloud.on")
                 } else {
                     i18n::t("cloud.off")
@@ -221,10 +221,10 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         items.insert(2, ui::card(t).children(layout));
         items.insert(2, ui::section(t, i18n::t("settings.layout")));
     }
-    if let Some(msg) = s.sync_message {
+    if let Some(msg) = s.net.sync_message {
         items.push(ui::notice(t, i18n::t(msg)));
     }
-    if let Some(detail) = &s.error_detail {
+    if let Some(detail) = &s.net.error_detail {
         items.push(ui::notice(
             t,
             format!("{}: {}", i18n::t("cloud.detail"), detail),

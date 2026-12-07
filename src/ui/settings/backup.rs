@@ -2,7 +2,7 @@ use super::*;
 
 pub fn backup(s: &State, t: &AppTheme) -> El {
     let mut items: Vec<El> = Vec::new();
-    if let Some(msg) = s.sync_message {
+    if let Some(msg) = s.net.sync_message {
         items.push(ui::notice(t, i18n::t(msg)));
     }
     let can_export = !s.entries.is_empty();

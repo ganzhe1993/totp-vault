@@ -227,7 +227,7 @@ fn info_row(t: &AppTheme, label: &str, value: &str) -> El {
 }
 
 fn status_row(s: &State, t: &AppTheme) -> El {
-    let color: Color = match s.sync {
+    let color: Color = match s.net.sync {
         SyncState::Idle => t.ok,
         SyncState::Pending(_) | SyncState::Running => t.warn,
         SyncState::Blocked | SyncState::Conflict(_) => t.danger,

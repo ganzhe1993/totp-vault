@@ -6,7 +6,7 @@ impl State {
     pub fn save_prefs(&mut self) {
         if let Err(e) = crate::prefs::save_to(&self.prefs_path, &self.prefs) {
             crate::diag::error("prefs/save", &e);
-            self.error_detail = Some(e);
+            self.net.error_detail = Some(e);
         }
     }
 

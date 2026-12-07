@@ -1,11 +1,11 @@
 use super::*;
 
 pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
-    if let Some(c) = &s.credentials {
-        let last = if s.last_sync_ms == 0 {
+    if let Some(c) = &s.net.credentials {
+        let last = if s.net.last_sync_ms == 0 {
             i18n::t("cloud.never").to_string()
         } else {
-            i18n::relative_time(crate::model::now_ms() - s.last_sync_ms)
+            i18n::relative_time(crate::model::now_ms() - s.net.last_sync_ms)
         };
         let mut items = vec![col()
             .w_full()
@@ -31,14 +31,14 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             info_row(
                 t,
                 i18n::t("cloud.devices"),
-                &i18n::number(s.device_count as i64),
+                &i18n::number(s.net.device_count as i64),
             ),
             status_row(s, t),
         ]));
-        if let Some(msg) = s.sync_message {
+        if let Some(msg) = s.net.sync_message {
             items.push(ui::notice(t, i18n::t(msg)));
         }
-        if let Some(detail) = &s.error_detail {
+        if let Some(detail) = &s.net.error_detail {
             items.push(ui::notice(
                 t,
                 format!("{}: {}", i18n::t("cloud.detail"), detail),
@@ -94,8 +94,8 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         ui::input::<State, _>(
             k,
             "cloud/token",
-            &s.cloud_token,
-            |s: &mut State| &mut s.cloud_token,
+            &s.net.cloud_token,
+            |s: &mut State| &mut s.net.cloud_token,
             i18n::t("cloud.token"),
             true,
         ),
@@ -109,23 +109,23 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             .child(text(i18n::t("cloud.note")).font(BODY).color(t.muted).wrap()),
         token,
     ];
-    if let Some(err) = s.sync_error {
+    if let Some(err) = s.net.sync_error {
         items.push(ui::notice(t, i18n::t(err)));
     }
-    if let Some(detail) = &s.error_detail {
+    if let Some(detail) = &s.net.error_detail {
         items.push(ui::notice(
             t,
             format!("{}: {}", i18n::t("cloud.detail"), detail),
         ));
     }
-    if s.cloud_busy {
+    if s.net.cloud_busy {
         items.push(progress_card(s, t));
     }
     let mut footer = vec![ui::primary_tx(
         t,
         i18n::t("cloud.import"),
         "cloud/import",
-        !s.cloud_busy && !s.cloud_token.text.trim().is_empty(),
+        !s.net.cloud_busy && !s.net.cloud_token.text.trim().is_empty(),
         |s: &mut State, tx: &mut rune::Tx| s.request_import(tx.clock()),
     )];
     if s.confirm_remove_cred {
