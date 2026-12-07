@@ -14,7 +14,7 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         "nav/codes",
         i18n::t("nav.codes"),
         icons::vault(
-            26.0,
+            28.0,
             if active == Screen::Codes {
                 t.brand
             } else {
@@ -31,16 +31,13 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
             .label(i18n::t("codes.add"))
             .focusable(true)
             .size(38.0, 38.0)
-            .radius(19.0)
             .center()
-            .fill(t.brand)
-            .hover(ui::lighten(t.brand, t.dark))
             .press_scale(0.96)
             .on_press(|s: &mut State| {
                 s.add = crate::model::AddForm::default();
                 s.go(Screen::Add);
             })
-            .child(icons::plus(30.0, t.on_brand)),
+            .child(icons::plus(30.0, t.muted)),
     );
     content = content.child(nav_item(
         "nav/settings",
