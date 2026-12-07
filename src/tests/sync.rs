@@ -202,7 +202,7 @@ fn a_successful_import_schedules_a_round_immediately() {
     );
     assert_eq!(
         r.state.net.sync_error,
-        Some("cloud.invalid_token"),
+        Some("cloud.credentials"),
         "a round started at once; it blocked on the missing local credential file"
     );
     let _ = std::fs::remove_dir_all(dir);
@@ -240,6 +240,96 @@ fn editing_the_vault_schedules_a_cloud_round() {
     r.state.soft_delete(&fixture_key(1), 0.0);
     r.state.persist().unwrap();
     assert!(r.state.net.edit_sync, "a delete asks for a round too");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A round can die at the socket layer for a reason the network fixes on its own: a
+/// kept-alive connection the edge had already closed. That one is retried without the
+/// user, and the banner shows the short reason instead of the raw transport string with
+/// the api url in it.
+#[test]
+fn a_network_failure_retries_itself_and_keeps_the_raw_error_off_screen() {
+    let dir = temp_dir("sync-retry");
+    let vault_path = dir.join("vault.dat");
+    let (vault, _key) = totpvault_vault::v2::Vault::create(&vault_path).unwrap();
+    let mut state = State::with_fixtures_at(dir.join("prefs.json"));
+    state.vault_path = vault_path;
+    state.vault = Some(vault);
+    state.net.credentials = Some(model::Credentials {
+        account_id: "account-fixture".into(),
+        database_id: "database-fixture".into(),
+        database_name: "totp-vault-998".into(),
+    });
+    state.net.sync = model::SyncState::Running;
+    state.net.sync_latest.request((), |_| {
+        Err("network error: https://api.cloudflare.com/client/v4/accounts/a/query: \
+             Network Error: Socket is not connected (os error 57)"
+            .to_string())
+    });
+    let mut r = rt(state);
+    for _ in 0..60 {
+        r.frame(1.0 / 60.0);
+        if r.state.net.sync == model::SyncState::Blocked {
+            break;
+        }
+    }
+    assert_eq!(r.state.net.sync, model::SyncState::Blocked);
+    assert_eq!(r.state.net.sync_error, Some("cloud.offline"));
+    assert!(
+        r.state.net.error_detail.is_none(),
+        "the transport string belongs in the log, not on the screen"
+    );
+    assert_eq!(r.state.net.sync_retry_n, 1, "one automatic retry is owed");
+    assert!(r.state.net.sync_retry_at > 0.0);
+
+    // Walk past the delay: the retry really runs another round. This fixture has no
+    // credentials file on disk, so that round stops at the local decrypt step — which is
+    // exactly how the test sees the second attempt without touching a network.
+    for _ in 0..300 {
+        r.frame(1.0 / 30.0);
+        if r.state.net.sync_error == Some("cloud.credentials") {
+            break;
+        }
+    }
+    assert_eq!(
+        r.state.net.sync_error,
+        Some("cloud.credentials"),
+        "the scheduled retry ran another round"
+    );
+    assert_eq!(r.state.net.sync_retry_at, 0.0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A refusal the user has to fix — a token Cloudflare does not accept — schedules
+/// nothing: a retry would repeat the same answer, so the banner waits for the next
+/// explicit action.
+#[test]
+fn a_refusal_the_user_must_fix_is_not_retried() {
+    let dir = temp_dir("sync-no-retry");
+    let vault_path = dir.join("vault.dat");
+    let (vault, _key) = totpvault_vault::v2::Vault::create(&vault_path).unwrap();
+    let mut state = State::with_fixtures_at(dir.join("prefs.json"));
+    state.vault_path = vault_path;
+    state.vault = Some(vault);
+    state.net.credentials = Some(model::Credentials {
+        account_id: "account-fixture".into(),
+        database_id: "database-fixture".into(),
+        database_name: "totp-vault-998".into(),
+    });
+    state.net.sync = model::SyncState::Running;
+    state.net.sync_latest.request((), |_| {
+        Err("authentication failed: token is invalid or expired".to_string())
+    });
+    let mut r = rt(state);
+    for _ in 0..60 {
+        r.frame(1.0 / 60.0);
+        if r.state.net.sync == model::SyncState::Blocked {
+            break;
+        }
+    }
+    assert_eq!(r.state.net.sync_error, Some("cloud.invalid_token"));
+    assert_eq!(r.state.net.sync_retry_at, 0.0);
+    assert_eq!(r.state.net.sync_retry_n, 0);
     let _ = std::fs::remove_dir_all(dir);
 }
 

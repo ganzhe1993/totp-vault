@@ -94,8 +94,17 @@ pub struct Net {
     pub sync_error: Option<&'static str>,
     /// Catalogue key, not translated text: switching language must retranslate it.
     pub sync_message: Option<&'static str>,
-    /// Human-readable cause of the last failure, also written to the diagnostic log.
+    /// The cause of the last failure in the app's own words, already localised: the
+    /// settings screens show it under the state line. Never a raw library error — the
+    /// transport text is English, carries the API url, and belongs in the log only
+    /// (see `diag::redact`).
     pub error_detail: Option<String>,
+    /// Clock time an automatic retry of a round that died at the socket layer is due.
+    /// 0 means nothing scheduled; `tick` fires it as soon as the round is allowed.
+    pub sync_retry_at: f64,
+    /// Automatic attempts this failure streak has used, so a real outage backs off
+    /// instead of turning into a request loop. Reset by a success or a user action.
+    pub sync_retry_n: u8,
     /// Stage the running network job last published; read lock-free every tick so the
     /// UI can say what it is waiting on instead of showing a frozen window.
     pub net_progress: Option<crate::cloud::Progress>,
@@ -128,6 +137,8 @@ impl Default for Net {
             sync_error: None,
             sync_message: None,
             error_detail: None,
+            sync_retry_at: 0.0,
+            sync_retry_n: 0,
             net_progress: None,
             net_step: (0, 0, 0),
             net_started_ms: 0,
@@ -508,6 +519,17 @@ impl State {
             if self.net.edit_sync && !self.net_busy() {
                 self.net.edit_sync = false;
                 self.request_sync(clock);
+                changed = true;
+            }
+            // A round that died at the socket layer gets another try on a fresh
+            // connection instead of waiting for the next unlock or focus. The delay grows
+            // with each failure in the streak, so a real outage is not dialled every second.
+            if self.net.sync_retry_at > 0.0
+                && clock >= self.net.sync_retry_at
+                && self.sync_allowed()
+            {
+                self.net.sync_retry_at = 0.0;
+                self.request_round(clock);
                 changed = true;
             }
         }

@@ -432,6 +432,9 @@ do not, plus the evidence that they are true.
   so the app must fence by its own generation and never rely on the callback to clear prompt state.
   (`crates/rune/src/user_presence.rs`, `platform/android/stack.rs`)
 
+- **ureq 的"复用连接已死就重连重发"不覆盖带 body 的 POST。** `Unit::is_retryable` 只放行幂等方法（GET/PUT/…）+ 空 body，且 `connection_closed()` 只认 `ConnectionReset/Aborted`；D1 的 `/query` 是 POST+JSON，于是一条被边缘关掉的 keep-alive 直接以 `Socket is not connected (os error 57)`（macOS/iOS 的 ENOTCONN；Windows 是 10057）失败整轮。重发必须用空连接池的新 agent，共享池里下一把连接同样可能是死的。
+  (`crates/d1/src/lib.rs` `connection_was_dead` / `UreqHttp::request`)
+
 ## Pins
 
 - `rune`, `rune-kit` and every `[patch.crates-io]` entry are path dependencies on the sibling

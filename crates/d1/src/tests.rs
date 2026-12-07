@@ -552,6 +552,29 @@ fn unsafe_ids_are_rejected_before_any_request_is_made() {
     ));
 }
 
+/// The failure this app actually saw: a kept-alive connection the edge had already
+/// closed, reported by the OS when the POST was written to it. That one is retried on a
+/// fresh socket; a link that is genuinely down is not, so an offline phone does not pay
+/// a second ten-second connect timeout for nothing.
+#[test]
+fn a_dead_kept_alive_socket_is_worth_one_fresh_connection() {
+    assert!(connection_was_dead(
+        "https://api.cloudflare.com/client/v4/accounts/c3dde466/query: \
+         Network Error: Socket is not connected (os error 57)"
+    ));
+    assert!(connection_was_dead("https://api.cloudflare.com: Connection reset"));
+    assert!(connection_was_dead("https://api.cloudflare.com: Broken pipe (os error 32)"));
+    assert!(connection_was_dead("https://api.cloudflare.com: Network Error: unexpected EOF"));
+
+    assert!(!connection_was_dead(
+        "https://api.cloudflare.com: Network Error: dns error: failed to lookup address information"
+    ));
+    assert!(!connection_was_dead(
+        "https://api.cloudflare.com: Network Error: timed out reading response"
+    ));
+    assert!(!connection_was_dead("https://api.cloudflare.com: Network Error: no route to host"));
+}
+
 #[test]
 fn errors_implement_display() {
     assert_eq!(

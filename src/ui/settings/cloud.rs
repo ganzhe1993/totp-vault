@@ -35,15 +35,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             ),
             status_row(s, t),
         ]));
-        if let Some(msg) = s.net.sync_message {
-            items.push(ui::notice(t, i18n::t(msg)));
-        }
-        if let Some(detail) = &s.net.error_detail {
-            items.push(ui::notice(
-                t,
-                format!("{}: {}", i18n::t("cloud.detail"), detail),
-            ));
-        }
+        items.extend(ui::sync_notices(s, t));
         if s.net_busy() {
             items.push(progress_card(s, t));
         }
@@ -109,15 +101,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             .child(text(i18n::t("cloud.note")).font(BODY).color(t.muted).wrap()),
         token,
     ];
-    if let Some(err) = s.net.sync_error {
-        items.push(ui::notice(t, i18n::t(err)));
-    }
-    if let Some(detail) = &s.net.error_detail {
-        items.push(ui::notice(
-            t,
-            format!("{}: {}", i18n::t("cloud.detail"), detail),
-        ));
-    }
+    items.extend(ui::sync_notices(s, t));
     if s.net.cloud_busy {
         items.push(progress_card(s, t));
     }

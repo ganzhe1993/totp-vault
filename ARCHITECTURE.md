@@ -45,7 +45,7 @@ crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退
 
 导入、同步、摄像头采集都不在 UI 线程执行：`Latest<T>` 负责"最新一次请求获胜"，结果只会从 `poll` 落到状态（`take_import_result` / `take_sync_result` / `take_scan_result`），因此 `view` 与 `poll`都不做网络与文件 IO。摄像头抓帧循环的生命周期由 `Arc<AtomicBool>` 控制，离开扫码屏 / 锁定 / 关窗都会置位释放设备。运行中的阶段用 `cloud::Progress`（几个原子 + 仅工作线程写的阶段轨迹）对外发布，UI 每个 1 s 心跳读一次，不额外唤醒、不持锁。同步期间用户仍可编辑：结果落地时若 `edit_seq` 变了，就逐条合并而不是整体替换，本地改动留给下一轮 push。
 
-自动同步的触发点全部只"起一个工作线程"，判断都在 `State` 里：`adopt_vault`（建库与门禁解锁共用）在打开有凭据的库时置 `unlock_sync`，由 `tick` 消费并调用 `request_sync`；窗口获焦走 `App::on_focus` → `resume_gate_unlock`（移动端生物门禁在后台锁库后回前台自动再验证一次）与 `sync_after_focus`。两者共用 `sync_allowed()` 闸门（有库、有凭据、无在飞任务、距上次成功至少 30 s），所以反复切窗口不会变成请求循环，没有凭据的纯本地库一条请求都不发。
+自动同步的触发点全部只"起一个工作线程"，判断都在 `State` 里：`adopt_vault`（建库与门禁解锁共用）在打开有凭据的库时置 `unlock_sync`，由 `tick` 消费并调用 `request_sync`；窗口获焦走 `App::on_focus` → `resume_gate_unlock`（移动端生物门禁在后台锁库后回前台自动再验证一次）与 `sync_after_focus`。两者共用 `sync_allowed()` 闸门（有库、有凭据、无在飞任务、距上次成功至少 30 s），所以反复切窗口不会变成请求循环，没有凭据的纯本地库一条请求都不发。一次在传输层失败的轮次（`cloud.offline`）不会被丢下：`take_sync_result` 按 2 / 5 / 15 / 30 s 退避把下一次排进 `tick`，成功或用户动作重置这条 streak；需要用户处理的拒绝（token、别的库、额度）不排重试。传输层自身在复用连接已被对端关闭时（ENOTCONN / EPIPE / ECONNRESET / 提前 EOF）换一条新连接重发一次，因为 D1 的调用都是带 body 的 POST，ureq 自带的 recycled-connection 重试不覆盖它们。
 
 ## 一致性取舍
 

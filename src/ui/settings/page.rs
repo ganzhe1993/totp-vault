@@ -223,15 +223,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         items.insert(2, ui::card(t).children(layout));
         items.insert(2, ui::section(t, i18n::t("settings.layout")));
     }
-    if let Some(msg) = s.net.sync_message {
-        items.push(ui::notice(t, i18n::t(msg)));
-    }
-    if let Some(detail) = &s.net.error_detail {
-        items.push(ui::notice(
-            t,
-            format!("{}: {}", i18n::t("cloud.detail"), detail),
-        ));
-    }
+    items.extend(ui::sync_notices(s, t));
     // The settings screen has no title bar, so there is no fixed band to hold the status
     // bar: the list itself carries the inset and scrolls under it (see `status_body`).
     ui::screen_under_status(

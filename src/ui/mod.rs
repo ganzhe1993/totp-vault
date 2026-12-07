@@ -440,13 +440,34 @@ pub fn notice(t: &AppTheme, message: impl Into<String>) -> El {
         .radius(12.0)
         .fill(t.warn_soft)
         .child(
+            // `wrap_anywhere`, not `wrap`: a notice can carry a token with no spaces in
+            // it (a url, a path, a fingerprint), and word wrapping lets that run straight
+            // out of the card.
             text(message.into())
                 .font(CAPTION)
                 .color(t.text)
                 .grow(1.0)
                 .min_w(0.0)
-                .wrap(),
+                .w_full()
+                .wrap_anywhere(),
         )
+}
+
+/// The sync banner stack: the state line, then the reason in the app's own words.
+/// A raw transport error never reaches the screen — it is English library text with the
+/// API url inside, and the worker already wrote it, redacted, to the log.
+pub fn sync_notices(s: &State, t: &AppTheme) -> Vec<El> {
+    let mut items = Vec::new();
+    if let Some(message) = s.net.sync_message {
+        items.push(notice(t, crate::i18n::t(message)));
+    }
+    if let Some(key) = s.net.sync_error {
+        items.push(notice(t, crate::i18n::t(key)));
+    }
+    if let Some(detail) = &s.net.error_detail {
+        items.push(notice(t, detail.clone()));
+    }
+    items
 }
 
 pub fn empty(t: &AppTheme, glyph: El, title: impl Into<String>, body: impl Into<String>) -> El {

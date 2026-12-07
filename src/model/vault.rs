@@ -153,11 +153,8 @@ impl State {
             Err(detail) => {
                 self.net.credentials = None;
                 crate::diag::error("cloud/credentials", &detail);
-                self.net.sync_error = Some("cloud.error");
-                self.net.error_detail = Some(
-                    "Saved Cloudflare credentials cannot be read on this device — import the token again."
-                        .to_string(),
-                );
+                self.net.sync_error = Some("cloud.credentials");
+                self.net.error_detail = None;
             }
         }
         // Opening the vault is a sync trigger. Without credentials the vault is
@@ -349,6 +346,10 @@ impl State {
         self.net.unlock_sync = false;
         self.net.edit_sync = false;
         self.net.net_step = (0, 0, 0);
+        // A retry scheduled for a vault that just closed has nothing to sync into; the
+        // next unlock schedules its own round.
+        self.net.sync_retry_at = 0.0;
+        self.net.sync_retry_n = 0;
         if self.net.sync == SyncState::Running {
             self.net.sync = SyncState::Idle;
         }
@@ -454,7 +455,8 @@ impl State {
     /// the toast (when the handler has a window clock) and the detail line.
     pub fn persist_or_report(&mut self, clock: Option<f64>) {
         if let Err(e) = self.persist() {
-            self.net.error_detail = Some(e);
+            crate::diag::error("vault/save", &e);
+            self.net.error_detail = Some(crate::i18n::t("vault.save_failed").to_string());
             if let Some(clock) = clock {
                 self.toast = Some(crate::i18n::t("vault.save_failed").to_string());
                 self.toast_until = clock + 4.0;
@@ -667,7 +669,8 @@ impl State {
             e.dirty = true;
         }
         if let Err(e) = self.persist() {
-            self.net.error_detail = Some(e);
+            crate::diag::error("vault/save", &e);
+            self.net.error_detail = Some(crate::i18n::t("vault.save_failed").to_string());
         }
         self.edit_key = None;
         self.screen = Screen::Codes;

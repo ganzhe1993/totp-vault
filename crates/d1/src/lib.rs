@@ -269,13 +269,54 @@ struct UreqHttp;
 /// dozen calls a sync makes, instead of a fresh handshake per request.
 fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| {
-        ureq::AgentBuilder::new()
-            .timeout_connect(CONNECT_TIMEOUT)
-            .timeout_read(READ_TIMEOUT)
-            .timeout_write(READ_TIMEOUT)
-            .build()
-    })
+    AGENT.get_or_init(build_agent)
+}
+
+fn build_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout_connect(CONNECT_TIMEOUT)
+        .timeout_read(READ_TIMEOUT)
+        .timeout_write(READ_TIMEOUT)
+        .build()
+}
+
+/// Whether a transport failure is one a fresh connection can fix: the socket handed
+/// back by the pool was already gone when the request was written to it, so nothing
+/// reached Cloudflare. A dead link, a DNS failure or a connect timeout is not worth a
+/// second ten-second wait, so those are reported as they are.
+fn connection_was_dead(detail: &str) -> bool {
+    let lower = detail.to_ascii_lowercase();
+    [
+        "not connected", // ENOTCONN: the peer closed a kept-alive socket
+        "broken pipe",   // EPIPE: the same, seen while writing
+        "connection reset",
+        "connection aborted",
+        "unexpected eof", // closed between the request and the response head
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+fn send(
+    agent: &ureq::Agent,
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: Option<&str>,
+) -> Result<HttpResponse, D1Error> {
+    let mut request = agent.request(method, url);
+    for &(name, value) in headers {
+        request = request.set(name, value);
+    }
+    let result = match body {
+        Some(payload) => request.send_string(payload),
+        None => request.call(),
+    };
+    match result {
+        Ok(response) => read_response(response),
+        Err(ureq::Error::Status(_, response)) => read_response(response),
+        Err(error) => Err(D1Error::Network(error.to_string())),
+    }
 }
 
 impl Http for UreqHttp {
@@ -286,18 +327,17 @@ impl Http for UreqHttp {
         headers: &[(&str, &str)],
         body: Option<&str>,
     ) -> Result<HttpResponse, D1Error> {
-        let mut request = agent().request(method, url);
-        for &(name, value) in headers {
-            request = request.set(name, value);
-        }
-        let result = match body {
-            Some(payload) => request.send_string(payload),
-            None => request.call(),
-        };
-        match result {
-            Ok(response) => read_response(response),
-            Err(ureq::Error::Status(_, response)) => read_response(response),
-            Err(error) => Err(D1Error::Network(error.to_string())),
+        match send(agent(), method, url, headers, body) {
+            // A kept-alive connection can be closed by the edge while it sits idle, and
+            // ureq's own recycled-connection retry never covers this client: it only
+            // reconnects idempotent methods with an empty body, while every D1 call is a
+            // POST carrying a JSON payload. Resending costs nothing here — a query is a
+            // read and a push is an HLC `>=` upsert. The retry must use a throwaway agent:
+            // the shared pool would hand out another socket that is just as likely dead.
+            Err(D1Error::Network(detail)) if connection_was_dead(&detail) => {
+                send(&build_agent(), method, url, headers, body)
+            }
+            other => other,
         }
     }
 }

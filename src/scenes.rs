@@ -35,6 +35,7 @@ pub(crate) const SCENES: &[Scene] = &[
     ("settings-lang-open", scene_settings_lang_open),
     ("settings-mobile", scene_settings_mobile),
     ("settings-biometric", scene_settings_biometric),
+    ("settings-cloud-error", scene_settings_cloud_error),
     ("trash", scene_trash),
     ("cloud-off", scene_cloud_off),
     ("cloud-error", scene_cloud_error),
@@ -221,11 +222,26 @@ pub(crate) fn scene_cloud_off(s: &mut State) {
     s.screen = Screen::Cloud;
 }
 
+/// The settings page in the state a failed round leaves — the exact state from the
+/// report where the raw transport string ran off the card: banner, short reason, and
+/// nothing derived from the request.
+pub(crate) fn scene_settings_cloud_error(s: &mut State) {
+    scene_settings(s);
+    s.net.sync = model::SyncState::Blocked;
+    s.net.sync_message = Some("cloud.blocked");
+    s.net.sync_error = Some("cloud.offline");
+    // The banner sits at the end of the list; the page restores this offset on mount
+    // (clamped), so the snapshot shows the state the report was about.
+    s.settings_scroll.set(10_000.0);
+}
+
 pub(crate) fn scene_cloud_error(s: &mut State) {
     scene_cloud_off(s);
-    s.net.sync_error = Some("cloud.invalid_token");
-    s.net.error_detail =
-        Some("GET /accounts: forbidden: token lacks the required permission".into());
+    // The state a failed round actually leaves: the banner, the short reason in the
+    // app's own words, and never the transport string.
+    s.net.sync = model::SyncState::Blocked;
+    s.net.sync_message = Some("cloud.blocked");
+    s.net.sync_error = Some("cloud.offline");
 }
 
 pub(crate) fn scene_cloud_on(s: &mut State) {

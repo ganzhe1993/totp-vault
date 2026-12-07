@@ -1,5 +1,11 @@
 use super::*;
 
+/// Delays before the automatic retries of a round that died at the socket layer. The
+/// first is short enough that one closed keep-alive connection costs a second instead of
+/// leaving the screen blocked; the streak stops after these and leaves the banner, the
+/// sync button and the next unlock to the user.
+const RETRY_BACKOFF_S: [f64; 4] = [2.0, 5.0, 15.0, 30.0];
+
 impl State {
     pub fn sync_label(&self) -> &'static str {
         match self.net.sync {
@@ -71,10 +77,11 @@ impl State {
                 // No screen change: the import was started from the cloud screen, and a
                 // user who navigated away meanwhile should not be pulled back.
             }
-            // The worker already logged the stage detail; the UI only needs the label.
+            // The worker already logged the stage detail, redacted; the UI only needs
+            // the label, which is ours to translate.
             Err(err) => {
                 self.net.sync_error = Some(err.key);
-                self.net.error_detail = Some(err.detail);
+                self.net.error_detail = None;
             }
         }
         tx.instant();
@@ -119,10 +126,19 @@ impl State {
         true
     }
 
+    /// A user action — the sync button, a token import, an edit — starts a new streak of
+    /// automatic retries and then runs one round.
     pub fn request_sync(&mut self, clock: f64) {
+        self.net.sync_retry_n = 0;
+        self.request_round(clock);
+    }
+
+    /// One round, from a caller that already decided one is due.
+    pub(crate) fn request_round(&mut self, clock: f64) {
         use crate::cloud::{load_secrets, Progress};
         self.touch(clock);
         self.net.sync_message = None;
+        self.net.sync_retry_at = 0.0;
         if self.net.sync == SyncState::Running {
             return;
         }
@@ -136,11 +152,10 @@ impl State {
         let secrets = match load_secrets(&path, &vault) {
             Ok(s) => s,
             Err(_) => {
-                let detail = "no readable encrypted credentials on this device".to_string();
-                crate::diag::error("cloud/secrets", &detail);
+                crate::diag::error("cloud/secrets", "no readable encrypted credentials");
                 self.net.sync = SyncState::Blocked;
-                self.net.sync_error = Some("cloud.invalid_token");
-                self.net.error_detail = Some(detail);
+                self.net.sync_error = Some("cloud.credentials");
+                self.net.error_detail = None;
                 return;
             }
         };
@@ -181,16 +196,39 @@ impl State {
                 self.net.sync_message = None;
                 self.net.sync_error = None;
                 self.net.error_detail = None;
+                self.net.sync_retry_at = 0.0;
+                self.net.sync_retry_n = 0;
             }
             Err(e) => {
+                let key = crate::cloud::sync_error_key(&e);
                 self.net.sync = SyncState::Blocked;
-                self.net.sync_error = Some(crate::cloud::sync_error_key(&e));
-                self.net.error_detail = Some(e);
+                self.net.sync_error = Some(key);
                 self.net.sync_message = Some("cloud.blocked");
+                // The banner carries this app's own short reason; the transport string
+                // (an English library message with the api url inside) is already in the
+                // log, written by `sync_once` for this same failure.
+                self.net.error_detail = None;
+                self.schedule_retry(tx.clock(), key);
             }
         }
         tx.instant();
         true
+    }
+
+    /// Schedule the automatic retry of a round that failed at the network layer, for
+    /// `tick` to fire. Only an unreachable edge is retried: a bad token, a foreign vault
+    /// or a quota refusal needs the user, and repeating it would only repeat the refusal.
+    fn schedule_retry(&mut self, clock: f64, key: &'static str) {
+        self.net.sync_retry_at = 0.0;
+        if key != "cloud.offline" {
+            self.net.sync_retry_n = 0;
+            return;
+        }
+        let Some(delay) = RETRY_BACKOFF_S.get(self.net.sync_retry_n as usize) else {
+            return;
+        };
+        self.net.sync_retry_n += 1;
+        self.net.sync_retry_at = clock + delay;
     }
 
     /// Adopt a round's rows. An edit made while the round was in flight wins and is
