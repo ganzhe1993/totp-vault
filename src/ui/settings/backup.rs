@@ -102,7 +102,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
         s,
         "backup",
         t,
-        ui::header(s, t, i18n::t("backup.title"), true, None),
+        ui::header(s, t, i18n::t("backup.title"), None),
         // Slightly tighter than the default body padding: a card reads as a block,
         // so the full 18 pt below the 50 pt header looks like a gap.
         ui::body(items).pt(12.0),

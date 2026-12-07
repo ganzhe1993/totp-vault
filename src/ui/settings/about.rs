@@ -29,7 +29,7 @@ pub fn about(s: &State, t: &AppTheme) -> El {
         s,
         "about",
         t,
-        ui::header(s, t, i18n::t("settings.about"), true, None),
+        ui::header(s, t, i18n::t("settings.about"), None),
         ui::body(vec![col()
             .w_full()
             .gap(12.0)

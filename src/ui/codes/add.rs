@@ -9,7 +9,6 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
         } else {
             i18n::t("add.title")
         },
-        true,
         None,
     );
     // A missing name is not a bad secret: say so under the field that is actually empty.

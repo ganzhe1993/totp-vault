@@ -82,7 +82,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
             s,
             "cloud",
             t,
-            ui::header(s, t, i18n::t("cloud.title"), true, None),
+            ui::header(s, t, i18n::t("cloud.title"), None),
             ui::body(items),
             None,
         );
@@ -140,7 +140,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         s,
         "cloud",
         t,
-        ui::header(s, t, i18n::t("cloud.title"), true, None),
+        ui::header(s, t, i18n::t("cloud.title"), None),
         ui::body(items),
         Some(ui::footer(footer)),
     )

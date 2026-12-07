@@ -36,7 +36,7 @@ pub fn scan(s: &State, t: &AppTheme) -> El {
         s,
         "scan",
         t,
-        ui::header(s, t, title, true, None),
+        ui::header(s, t, title, None),
         ui::body(body_items),
         None,
     )

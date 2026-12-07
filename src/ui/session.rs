@@ -69,7 +69,7 @@ pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
         s,
         "gate-setup",
         t,
-        ui::header(s, t, i18n::t("app.title"), false, None),
+        ui::header(s, t, i18n::t("app.title"), None),
         ui::body(items),
         Some(ui::footer(vec![ui::primary(
             t,
@@ -143,7 +143,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
         "unlock",
         t,
         // No title on the unlock screen; the badge and heading below carry the page.
-        ui::header(s, t, "", false, None),
+        ui::header(s, t, "", None),
         ui::body(items),
         footer,
     )

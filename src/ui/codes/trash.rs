@@ -80,7 +80,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
         s,
         "trash",
         t,
-        ui::header(s, t, i18n::t("trash.title"), true, None),
+        ui::header(s, t, i18n::t("trash.title"), None),
         ui::body(items),
         None,
     )

@@ -3,8 +3,7 @@ use super::*;
 impl Screen {
     /// Whether the screen is a page with its own back button. Home (`Codes`) and the
     /// unlock/create gate have none, and Settings is a tab reached from the bottom bar, so
-    /// none of them listens for the back swipe. Keep this in step with the `true` the
-    /// screen's header passes for `back`.
+    /// none of them listens for the back swipe. The header and `Escape` both consult this.
     pub fn has_back(self) -> bool {
         matches!(
             self,

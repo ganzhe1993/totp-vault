@@ -100,7 +100,7 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
         s,
         "google-import",
         t,
-        ui::header(s, t, i18n::t("google.title"), true, None),
+        ui::header(s, t, i18n::t("google.title"), None),
         ui::body(items),
         Some(ui::footer(footer)),
     )
@@ -205,7 +205,7 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
         s,
         "transfer-import",
         t,
-        ui::header(s, t, i18n::t("transfer.title"), true, None),
+        ui::header(s, t, i18n::t("transfer.title"), None),
         ui::body(items),
         Some(ui::footer(footer)),
     )

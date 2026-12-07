@@ -34,13 +34,7 @@ pub fn section(t: &AppTheme, label: impl Into<String>) -> El {
         .text_case(TextCase::Uppercase)
 }
 
-pub fn header(
-    s: &State,
-    t: &AppTheme,
-    title: impl Into<String>,
-    back: bool,
-    trailing: Option<El>,
-) -> El {
+pub fn header(s: &State, t: &AppTheme, title: impl Into<String>, trailing: Option<El>) -> El {
     // The bar itself keeps its layout height; only its content is shifted, so a
     // vertical tweak cannot push the scrollable body out of place.
     let mut content = row()
@@ -51,7 +45,7 @@ pub fn header(
         .gap(6.0)
         .px(metrics::PAD)
         .offset(0.0, s.top_content_y());
-    if back {
+    if s.screen.has_back() {
         content = content.child(icon_button(
             t,
             icons::back(18.0, t.text),
