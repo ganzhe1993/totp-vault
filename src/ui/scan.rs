@@ -24,12 +24,13 @@ pub fn scan(s: &State, t: &AppTheme) -> El {
 
     let mut body_items: Vec<El> = vec![preview(s, t)];
 
-    // Either a live status line or, on failure, the specific reason — never both, which
-    // would repeat the same sentence twice on screen.
+    // Either a status line or, on failure, the specific reason — never both, which
+    // would repeat the same sentence twice on screen. A running capture adds neither:
+    // the moving preview is the status.
     if let ScanPhase::Error(key) = s.scan.phase {
         body_items.push(ui::notice(t, i18n::t(key)));
-    } else {
-        body_items.push(status(s, t));
+    } else if let Some(line) = status(s, t) {
+        body_items.push(line);
     }
 
     ui::screen(
@@ -78,11 +79,13 @@ fn preview(s: &State, t: &AppTheme) -> El {
     }
 }
 
-fn status(s: &State, t: &AppTheme) -> El {
+fn status(s: &State, t: &AppTheme) -> Option<El> {
     let (label, color) = match s.scan.phase {
         ScanPhase::Idle => (i18n::t("scan.idle"), t.muted),
         ScanPhase::Starting => (i18n::t("scan.starting"), t.muted),
-        ScanPhase::Live => (i18n::t("scan.live"), t.brand),
+        // A live preview needs no caption: the reticle and the moving frame already say
+        // what the camera is doing, and the sentence under it only repeated that.
+        ScanPhase::Live => return None,
         ScanPhase::Found => (i18n::t("scan.found"), t.brand),
         ScanPhase::Capturing => (i18n::t("scan.capturing"), t.brand),
         ScanPhase::Retrying => (i18n::t("scan.screen_retry"), t.brand),
@@ -90,10 +93,12 @@ fn status(s: &State, t: &AppTheme) -> El {
         // showing it here too would duplicate the same sentence on screen.
         ScanPhase::Error(_) => ("", t.warn),
     };
-    row()
-        .key("scan/status")
-        .w_full()
-        .center()
-        .gap(8.0)
-        .child(text(label).font(ui::LABEL).color(color))
+    Some(
+        row()
+            .key("scan/status")
+            .w_full()
+            .center()
+            .gap(8.0)
+            .child(text(label).font(ui::LABEL).color(color)),
+    )
 }
