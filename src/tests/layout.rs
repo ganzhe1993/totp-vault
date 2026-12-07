@@ -231,6 +231,44 @@ fn returning_from_a_settings_subpage_keeps_the_scroll_position() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Settings is a bottom-bar tab: leaving it for the code list and coming back is a new
+/// visit, so the list starts at the top. Only a subpage of Settings returns to the row
+/// it was opened from.
+#[test]
+fn entering_settings_from_the_nav_starts_at_the_top() {
+    let (mut state, dir) = temp_fixture(Screen::Codes);
+    state.mobile = true;
+    let mut r = rt(state);
+    tap(&mut r, "nav/settings");
+    assert_eq!(r.state.screen, Screen::Settings);
+    settle(&mut r);
+    let inset = r.state.phone_top_inset();
+    assert_eq!(
+        r.presented("settings/security").expect("first section").0[1],
+        inset + crate::theme::metrics::PAD,
+        "the first visit starts at the top"
+    );
+    let rest = r.presented("settings/backup").expect("backup card").0[1];
+    r.update(|_, tx| tx.scroll_to_bottom_instant("settings/body"));
+    settle(&mut r);
+    assert!(
+        r.presented("settings/backup").expect("backup card").0[1] < rest - 60.0,
+        "the list did not scroll before leaving Settings"
+    );
+
+    tap(&mut r, "nav/codes");
+    assert_eq!(r.state.screen, Screen::Codes);
+    tap(&mut r, "nav/settings");
+    assert_eq!(r.state.screen, Screen::Settings);
+    settle(&mut r);
+    let top = r.presented("settings/backup").expect("backup card").0[1];
+    assert!(
+        (top - rest).abs() < 1.0,
+        "entering Settings from the nav must start at the top: {top} != {rest}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn layout_slider_steps_and_persists() {
     let (mut state, dir) = temp_fixture(Screen::Settings);

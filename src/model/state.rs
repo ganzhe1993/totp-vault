@@ -202,6 +202,8 @@ pub struct State {
     /// Where the Settings list stood when the page was left, in points. A scroll viewport's
     /// offset lives only as long as its node, so returning from a subpage (About, Trash,
     /// Cloud, Backup) has to put the list back from state instead of starting at the top.
+    /// Arriving from another tab is a new visit and `go` clears it, so Settings opens at
+    /// the top.
     pub settings_scroll: rune::Live<f32>,
     pub net: Net,
     /// Decoding an image picked or pasted on the add form off the UI thread: `Ok` is the QR
@@ -411,6 +413,13 @@ impl State {
         if screen == Screen::Add {
             // A manual visit never inherits a scanned-import marker from an earlier one.
             self.add.scanned_secret = None;
+        }
+        if screen == Screen::Settings && self.screen != Screen::Settings {
+            // Settings is a bottom-bar tab, so arriving from another page is a fresh
+            // visit and the list starts at the top. A return from one of its subpages
+            // goes through `back`, not `go`, and is the only path that keeps the
+            // saved position.
+            self.settings_scroll.set(0.0);
         }
         self.return_to = self.screen;
         self.screen = screen;
