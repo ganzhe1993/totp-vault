@@ -684,7 +684,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
     // Branch 1: another installation of this app. Each symbol carries complete records.
     let mut same = ui::card(t)
         .key("backup/same")
-        // 14 pt leaves room for the 330 pt QR at its natural module size.
+        // 14 pt keeps the card padding off the full-width symbol.
         .padding(14.0)
         .child(
             text(i18n::t("backup.same_title"))
@@ -791,7 +791,6 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
     let Some(px) = &s.transfer_qr else {
         return col();
     };
-    let side = s.transfer_qr_side.max(180.0);
     let dx = s
         .qr_drag
         .filter(|d| d.key == "backup/qr")
@@ -803,7 +802,11 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
             el().key("backup/qr")
                 .role("img")
                 .label(i18n::t("backup.qr_label"))
-                .size(side, side)
+                // Batches differ in payload size, so their natural bitmaps differ; one
+                // square the width of the card's other children keeps every page (and the
+                // pager under it) in the same place while the user flips through them.
+                .w_full()
+                .aspect_ratio(1.0)
                 .radius(8.0)
                 .fill(Color::WHITE)
                 .pixels(px)
@@ -873,7 +876,6 @@ fn google_card(s: &State, t: &AppTheme) -> El {
     let Some(px) = &s.google_export.qr else {
         return col();
     };
-    let side = s.google_export.qr_side.max(180.0);
     let dx = s
         .qr_drag
         .filter(|d| d.key == "backup/google-qr")
@@ -883,7 +885,9 @@ fn google_card(s: &State, t: &AppTheme) -> El {
             el().key("backup/google-qr")
                 .role("img")
                 .label(i18n::t("backup.qr_label"))
-                .size(side, side)
+                // Same card-width square as the app transfer, for the same reason.
+                .w_full()
+                .aspect_ratio(1.0)
                 .radius(8.0)
                 .fill(Color::WHITE)
                 .pixels(px)
