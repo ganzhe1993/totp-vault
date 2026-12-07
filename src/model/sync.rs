@@ -88,7 +88,8 @@ impl State {
         self.vault.is_some()
             && self.net.credentials.is_some()
             && !self.net_busy()
-            && !(self.net.last_sync_ms != 0 && now_ms() - self.net.last_sync_ms < UNLOCK_SYNC_GAP_MS)
+            && !(self.net.last_sync_ms != 0
+                && now_ms() - self.net.last_sync_ms < UNLOCK_SYNC_GAP_MS)
     }
 
     /// Whether a round is due because the vault just opened.

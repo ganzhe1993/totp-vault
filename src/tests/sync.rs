@@ -29,7 +29,10 @@ fn opening_the_vault_with_credentials_owes_one_sync_round() {
     .unwrap();
 
     state.lock();
-    assert!(!state.net.unlock_sync, "locking drops the round that never ran");
+    assert!(
+        !state.net.unlock_sync,
+        "locking drops the round that never ran"
+    );
     state.gate.platform = Some(true);
     assert!(open_with_os(&mut state));
     assert!(state.net.credentials.is_some());

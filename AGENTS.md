@@ -43,7 +43,7 @@ src/main.rs    desktop binary: calls totp_vault::start()
 src/view.rs    fn view(s: &S, cx: &mut Cx<S>) -> El   (hot-patchable)
 src/ui/<page>/ subviews by page                      (in rune.toml patch globs)
 src/cloud/     D1 transport, credential file, token import, one sync round
-src/model.rs   pure logic, no Rune types
+src/model/<area>.rs  state and pure logic: state/types/gate/vault/sync/scan/transfer/prefs
 src/android_jni.rs  audited `unsafe`: JNI_OnLoad -> VM/Application -> ndk-context
 src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthentication)
 src/camera.rs      camera capture; iOS AVFoundation bridge (audited `unsafe`, objc2)
@@ -121,7 +121,7 @@ targets. Desktop is not the default assumption.
 - Design every feature for all five targets before writing it. Platform APIs sit behind a
   trait/`#[cfg(..)]` seam and the shared path compiles on every target; no target's code leaks
   into the common path.
-- `src/lib.rs`, `src/model.rs`, `src/view.rs` and `src/ui/` are the shared core: they must
+- `src/lib.rs`, `src/model/`, `src/view.rs` and `src/ui/` are the shared core: they must
   build for desktop, the Android `cdylib` and iOS alike.
 - OS-specific code gets its own module (the pattern is `src/android_jni.rs`): storage,
   biometrics, camera, clipboard and file pickers are one abstraction with per-platform
@@ -397,7 +397,7 @@ do not, plus the evidence that they are true.
   `UserConsentVerifier` never finishes. Run gate calls on a worker in an MTA apartment and land
   the verdict through `Latest` + `poll`; raise the prompt with
   `RequestVerificationForWindowAsync` and the app HWND, or it can open behind the window.
-  (`src/gate.rs`, `src/model.rs`)
+  (`src/gate.rs`, `src/model/gate.rs`)
 - **On iOS the display link rests between frames, and a lifecycle callback's commit does not
   restart it.** `FrameDone` stops the link when nothing animates; `Effect::SetActive` runs
   `window_focus` (and thus `on_focus`) without a wake, so an unlock or state change made there

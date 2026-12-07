@@ -16,7 +16,8 @@ impl State {
     /// Ask a worker whether this device has an enrolled platform gate. Called from
     /// `on_ready`; the answer lands through `poll` and decides how the app opens.
     pub fn start_gate_probe(&mut self) {
-        self.gate.probe
+        self.gate
+            .probe
             .request((), |()| crate::gate::platform_available());
     }
 
@@ -51,7 +52,8 @@ impl State {
         self.gate.job = Some(job);
         self.gate.auth_error = None;
         let parent = self.gate.parent;
-        self.gate.verdict
+        self.gate
+            .verdict
             .request(parent, crate::gate::platform_verify);
         true
     }

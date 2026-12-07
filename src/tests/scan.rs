@@ -50,7 +50,11 @@ fn google_transfer_imports_accounts_and_overwrites_a_second_scan() {
     reopened.vault_path = state.vault_path.clone();
     reopened.key_store = state.key_store.clone();
     reopened.gate.platform = Some(true);
-    assert!(open_with_os(&mut reopened), "{:?}", reopened.gate.auth_error);
+    assert!(
+        open_with_os(&mut reopened),
+        "{:?}",
+        reopened.gate.auth_error
+    );
     assert!(reopened
         .entries
         .iter()

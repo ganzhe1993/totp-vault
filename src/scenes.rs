@@ -210,7 +210,8 @@ pub(crate) fn scene_cloud_off(s: &mut State) {
 pub(crate) fn scene_cloud_error(s: &mut State) {
     scene_cloud_off(s);
     s.net.sync_error = Some("cloud.invalid_token");
-    s.net.error_detail = Some("GET /accounts: forbidden: token lacks the required permission".into());
+    s.net.error_detail =
+        Some("GET /accounts: forbidden: token lacks the required permission".into());
 }
 
 pub(crate) fn scene_cloud_on(s: &mut State) {

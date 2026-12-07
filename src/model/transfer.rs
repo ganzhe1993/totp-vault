@@ -238,7 +238,11 @@ impl State {
     }
 
     pub fn reset_google_export(&mut self) {
-        if self.transfer.qr_drag.is_some_and(|d| d.key == "backup/google-qr") {
+        if self
+            .transfer
+            .qr_drag
+            .is_some_and(|d| d.key == "backup/google-qr")
+        {
             self.transfer.qr_drag = None;
         }
         self.transfer.google_export = GoogleExport::default();
@@ -285,7 +289,8 @@ impl State {
     pub(crate) fn refresh_google_export_qr(&mut self) {
         self.transfer.google_export.qr = None;
         let Some(uri) = self
-            .transfer.google_export
+            .transfer
+            .google_export
             .batches
             .get(self.transfer.google_export.index)
             .map(|b| b.uri.clone())
@@ -311,7 +316,8 @@ impl State {
             return;
         }
         let n = self.transfer.google_export.batches.len() as i32;
-        self.transfer.google_export.index = (self.transfer.google_export.index as i32 + dir).rem_euclid(n) as usize;
+        self.transfer.google_export.index =
+            (self.transfer.google_export.index as i32 + dir).rem_euclid(n) as usize;
         self.refresh_google_export_qr();
     }
 }

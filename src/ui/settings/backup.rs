@@ -118,7 +118,8 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
         return col();
     };
     let dx = s
-        .transfer.qr_drag
+        .transfer
+        .qr_drag
         .filter(|d| d.key == "backup/qr")
         .map_or(0.0, |d| d.dx);
     let mut card = col().key("backup/transfer").w_full().gap(10.0).child(
@@ -203,7 +204,8 @@ fn google_card(s: &State, t: &AppTheme) -> El {
         return col();
     };
     let dx = s
-        .transfer.qr_drag
+        .transfer
+        .qr_drag
         .filter(|d| d.key == "backup/google-qr")
         .map_or(0.0, |d| d.dx);
     let mut card = col().key("backup/google").w_full().gap(10.0).child(
