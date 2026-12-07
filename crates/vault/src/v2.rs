@@ -28,12 +28,8 @@ pub const HEADER_SIZE: usize = 68;
 pub const MAX_FILE_SIZE: usize = 8 << 20;
 pub const MAX_RECORDS: usize = 10_000;
 pub const MAGIC: [u8; 8] = *b"TOTPVLT\x03";
-pub const WRAPPED_KEY_SIZE: usize = 72; // 24 nonce + 32 ct + 16 tag
 const HKDF_SALT: &[u8] = b"totpvault-v4/hkdf-salt";
-const INFO_BACKUP: &[u8] = b"bak-v1";
-const INFO_MAC: &[u8] = b"tag-v1";
 const INFO_FILE: &[u8] = b"file-v1";
-const INFO_RK: &[u8] = b"recovery-kek-v1";
 
 fn io_err(e: std::io::Error) -> Error {
     Error::Io(e.to_string())
@@ -203,14 +199,6 @@ fn hkdf_key(vault_key: &[u8; 32], info: &[u8]) -> Zeroizing<[u8; 32]> {
     out
 }
 
-/// Exposed for the backup crate: `backup_key` and `mac_key` share the same root.
-pub fn derived_keys(vault_key: &[u8; 32]) -> (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>) {
-    (
-        hkdf_key(vault_key, INFO_BACKUP),
-        hkdf_key(vault_key, INFO_MAC),
-    )
-}
-
 /// App-wide key for cloud record payloads. It is deliberately hardcoded: any install
 /// that is given the API token must be able to read the same D1 rows without a
 /// transfer code or a second secret. It keeps account names, issuers and secrets out
@@ -243,17 +231,6 @@ pub struct Vault {
     vault_key: Option<Zeroizing<[u8; 32]>>,
     records: Vec<Record>,
     fingerprint: [u8; 32],
-}
-
-/// True for the pre-release vault format written before the `deleted`/wrapped-key
-/// cleanup. The current build deliberately does not migrate it; the unlock screen
-/// uses this only to explain why an old file will not open and to offer a reset.
-pub fn is_legacy_file(path: &Path) -> bool {
-    let Ok(mut file) = File::open(path) else {
-        return false;
-    };
-    let mut magic = [0u8; 8];
-    file.read_exact(&mut magic).is_ok() && magic == *b"TOTPVLT\x02"
 }
 
 /// Read only the vault identity from a file header. Used to bind a keystore entry
@@ -658,49 +635,6 @@ pub fn decrypt_record(r: &Record) -> Result<PlainRecord, Error> {
     Ok(plain)
 }
 
-/// Generate a fresh 32-byte base32 recovery key (shown once to the user).
-pub fn new_recovery_key() -> String {
-    let mut key = [0u8; 32];
-    rand::rng().fill_bytes(&mut key);
-    let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    let mut out = String::with_capacity(53);
-    let mut bits = 0u32;
-    let mut acc = 0u32;
-    for b in key {
-        acc = (acc << 8) | b as u32;
-        bits += 8;
-        while bits >= 5 {
-            bits -= 5;
-            out.push(alphabet[((acc >> bits) & 31) as usize] as char);
-        }
-    }
-    if bits > 0 {
-        out.push(alphabet[((acc << (5 - bits)) & 31) as usize] as char);
-    }
-    out
-}
-
-/// KEK for a recovery key. Same Argon2id parameters, salt taken from the header.
-pub fn recovery_kek(recovery_key: &str, salt: &[u8; 16]) -> Zeroizing<[u8; 32]> {
-    let mut out = Zeroizing::new([0u8; 32]);
-    // INFO_RK is folded into the HKDF IKM so recovery-key KEKs never collide with password KEKs.
-    let mut ikm = Vec::with_capacity(recovery_key.len() + INFO_RK.len());
-    ikm.extend_from_slice(INFO_RK);
-    ikm.extend_from_slice(recovery_key.as_bytes());
-    let hk = Hkdf::<sha2::Sha256>::new(Some(salt), &ikm);
-    hk.expand(b"recovery-kek-v1", &mut out[..]).expect("hkdf");
-    out
-}
-
-/// AAD for wrapping the backup key; binds it to the vault identity.
-pub fn backup_aad(vault_id: &[u8; 16], epoch: u32, which: u8) -> Vec<u8> {
-    let mut aad = Vec::with_capacity(21);
-    aad.extend_from_slice(vault_id);
-    aad.extend_from_slice(&epoch.to_be_bytes());
-    aad.push(which);
-    aad
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -804,16 +738,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_format_is_recognised_by_its_magic_only() {
-        let path = tmp("legacy-magic");
-        fs::write(&path, b"TOTPVLT\x02rest").unwrap();
-        assert!(is_legacy_file(&path));
-        fs::write(&path, b"TOTPVLT\x03rest").unwrap();
-        assert!(!is_legacy_file(&path));
-        assert!(!is_legacy_file(&path.with_extension("missing")));
-    }
-
-    #[test]
     fn tampering_fails_closed() {
         let path = tmp("tamper");
         let (mut v, key) = Vault::create(&path).unwrap();
@@ -892,16 +816,5 @@ mod tests {
         bytes[HEADER_SIZE] ^= 1; // an out-of-band change of the same length
         fs::write(&path, bytes).unwrap();
         assert!(matches!(v.save(vec![]), Err(Error::Changed)));
-    }
-
-    #[test]
-    fn recovery_key_is_32_bytes_base32() {
-        let k = new_recovery_key();
-        assert_eq!(k.len(), 52);
-        assert!(
-            k.bytes()
-                .all(|b| b.is_ascii_uppercase() || (b'2'..=b'7').contains(&b))
-        );
-        assert_ne!(k, new_recovery_key());
     }
 }

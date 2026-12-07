@@ -205,7 +205,6 @@ pub struct GoogleExport {
     pub batches: Vec<totpvault_totp::MigrationBatch>,
     pub index: usize,
     pub qr: Option<rune::Pixels>,
-    pub qr_side: f32,
     pub exported: usize,
     pub skipped_period: usize,
     pub skipped_invalid: usize,
@@ -619,9 +618,6 @@ pub struct State {
     pub transfer_qr_frames: Vec<String>,
     pub transfer_qr_index: usize,
     pub transfer_qr: Option<rune::Pixels>,
-    /// Native pixel side of the current symbol, so the element is drawn 1:1 and a
-    /// screenshot captures exact modules instead of a resampled symbol.
-    pub transfer_qr_side: f32,
     /// Counts for the generated same-app transfer, shown under the symbol.
     pub transfer_exported: usize,
     pub transfer_skipped: usize,
@@ -745,7 +741,6 @@ impl State {
             transfer_qr_frames: Vec::new(),
             transfer_qr_index: 0,
             transfer_qr: None,
-            transfer_qr_side: 0.0,
             transfer_exported: 0,
             transfer_skipped: 0,
             transfer_import: TransferImport::default(),
@@ -1097,11 +1092,7 @@ impl State {
         let id = match totpvault_vault::v2::read_vault_id(&self.vault_path) {
             Ok(id) => id,
             Err(e) => {
-                self.auth_error = Some(if totpvault_vault::v2::is_legacy_file(&self.vault_path) {
-                    "unlock.legacy"
-                } else {
-                    "unlock.error"
-                });
+                self.auth_error = Some("unlock.error");
                 crate::diag::error("vault/header", &e.to_string());
                 return false;
             }
@@ -2554,6 +2545,9 @@ impl State {
 
     /// UI handler for the same-app branch. `tx.instant()` repaints the symbol.
     pub fn request_transfer(&mut self, tx: &mut rune::Tx) {
+        // One branch at a time: opening the app transfer retires the Google one, so the
+        // screen shows a single symbol and holds a single set of plaintext seeds.
+        self.reset_google_export();
         self.build_transfer_export();
         tx.instant();
     }
@@ -2566,7 +2560,6 @@ impl State {
         self.transfer_qr_frames.clear();
         self.transfer_qr_index = 0;
         self.transfer_qr = None;
-        self.transfer_qr_side = 0.0;
         self.transfer_exported = 0;
         self.transfer_skipped = 0;
     }
@@ -2580,19 +2573,18 @@ impl State {
 
     fn refresh_transfer_qr(&mut self) {
         self.transfer_qr = None;
-        self.transfer_qr_side = 0.0;
         let Some(frame) = self.transfer_qr_frames.get(self.transfer_qr_index) else {
             return;
         };
-        // Largest module size that still fits the body width: drawn 1:1, so the screenshot
-        // the other device captures holds exactly the modules that were encoded.
+        // Whole-module pixels, so the nearest filter in the view keeps the symbol crisp
+        // when every frame is drawn into the same square. The largest module size that
+        // still fits the card wins; a symbol too dense for that is downscaled, not clipped.
         for module_px in [5u32, 4, 3, 2] {
             let Ok((w, h, rgba)) = totpvault_qrimg::frame_to_rgba(frame, module_px) else {
                 continue;
             };
             if w as f32 <= 330.0 || module_px == 2 {
                 self.transfer_qr = Some(rune::Pixels::from_rgba(w, h, rgba));
-                self.transfer_qr_side = w as f32;
                 return;
             }
         }
@@ -2927,13 +2919,15 @@ impl State {
 
     /// UI handler for the Google-compatible branch.
     pub fn request_google_export(&mut self, tx: &mut rune::Tx) {
+        // Same rule, mirrored: the Google code replaces the app transfer instead of
+        // stacking a second symbol (and a second plaintext payload) under it.
+        self.reset_transfer_export();
         self.build_google_export();
         tx.instant();
     }
 
     fn refresh_google_export_qr(&mut self) {
         self.google_export.qr = None;
-        self.google_export.qr_side = 0.0;
         let Some(uri) = self
             .google_export
             .batches
@@ -2942,15 +2936,15 @@ impl State {
         else {
             return;
         };
-        // Reuse the same 1:1 rendering rule as the encrypted transfer: a screenshot must
-        // capture exact modules, not a downscaled approximation.
+        // Same whole-module rendering as the app transfer: batches differ in payload
+        // size, and the view scales each frame into one fixed square so paging does not
+        // change the symbol's footprint.
         for module_px in [5u32, 4, 3, 2] {
             let Ok((w, h, rgba)) = totpvault_qrimg::frame_to_rgba(&uri, module_px) else {
                 continue;
             };
             if w as f32 <= 330.0 || module_px == 2 {
                 self.google_export.qr = Some(rune::Pixels::from_rgba(w, h, rgba));
-                self.google_export.qr_side = w as f32;
                 return;
             }
         }

@@ -21,7 +21,7 @@ src/ui/scan.rs   共享扫码屏：实时预览 + 自动解码
 
 crates/totp      RFC 6238 + otpauth URI（沿用 v3 实现）
 crates/qrimg     QR 解码（decode_bytes 图片 / decode_rgba 摄像头帧）
-crates/vault     v1 兼容 + v2 文件 + 明文账号转移格式
+crates/vault     v2 文件 + 明文账号转移格式
 crates/sync      纯逻辑：HLC、merge、outbox、游标、故障注入（无 IO）
 crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退避）
 ```

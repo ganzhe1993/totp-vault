@@ -2,10 +2,9 @@
 //!
 //! There is no user password and no legacy v1 format. A random 32-byte data key is
 //! created with the vault, handed to the platform keystore, and never written back
-//! into the file. The v2 file and the BKV1 backup use XChaCha20-Poly1305 throughout;
-//! a wrong key, tampering, truncation or a stale write fails closed.
+//! into the file. The v2 file uses XChaCha20-Poly1305 throughout; a wrong key,
+//! tampering, truncation or a stale write fails closed.
 
-pub mod backup;
 pub mod transfer;
 pub mod v2;
 

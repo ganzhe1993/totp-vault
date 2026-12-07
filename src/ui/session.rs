@@ -112,7 +112,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
         // A missing key or an old/corrupt vault cannot be fixed by retrying the gate.
         // Offer an explicit reset, never an automatic wipe: a transient keychain
         // failure must not destroy local-only accounts.
-        if matches!(err, "gate.no_key" | "unlock.error" | "unlock.legacy") {
+        if matches!(err, "gate.no_key" | "unlock.error") {
             items.push(ui::secondary(
                 t,
                 i18n::t("gate.clear_local"),
