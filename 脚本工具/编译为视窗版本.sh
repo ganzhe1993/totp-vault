@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 把 TOTP Vault 编译成 Windows 上双击就能打开的桌面程序，并直接启动它测试。
 #
-#   ./脚本工具/编译为视窗版本.sh             默认快速构建（关闭 LTO），产出 dist/Windows/ 并打开
-#   ./脚本工具/编译为视窗版本.sh --ship      发版构建：完整 LTO + 单 codegen unit，慢但体积最小
+#   ./脚本工具/编译为视窗版本.sh             发布构建（完整 LTO + 单 codegen unit，慢但体积最小），产出 dist/Windows/ 并打开
+#   ./脚本工具/编译为视窗版本.sh --fast      快速构建：关闭 LTO，只适合本地反复调试
 #   ./脚本工具/编译为视窗版本.sh --debug     更快的 debug 构建（日志直接可见）
 #   ./脚本工具/编译为视窗版本.sh --no-open   只构建，不启动
 #   ./脚本工具/编译为视窗版本.sh --no-zip    不生成发布 zip
@@ -30,7 +30,7 @@ OUT_DIR="$DIST/Windows"
 RUN_CHECKS=0
 OPEN_APP=1
 BUILD_ZIP=1
-FAST=1
+FAST=0
 FORCE=0
 PROFILE=release
 CARGO_PROFILE_ARGS=(--release)
@@ -43,14 +43,14 @@ usage() {
     cat <<'EOF'
 用法: 编译为视窗版本.sh [开关]
 
-  （无开关）      快速 release 构建（关闭 LTO），产出 dist/Windows/，并启动程序
-  -s, --ship      发版构建：完整 LTO + 单 codegen unit，慢但产物体积最小
+  （无开关）      发布构建：完整 LTO + 单 codegen unit，慢但产物体积最小
+  -f, --fast      快速构建：关闭 LTO，适合本地反复调试
   -d, --debug     用 debug profile 构建（最快，日志直接可见）
   -n, --no-open   构建完不自动打开
       --no-zip    不生成发布 zip
   -c, --check     构建前跑 cargo check --all-targets 与 cargo test --workspace
       --rebuild   忽略源码缓存，强制重新编译
-  -f, --fast      兼容旧用法：快速构建（现在默认就是）
+  -s, --ship      兼容旧用法：发布构建（现在默认就是）
   -h, --help      显示本帮助
 
 源码没变时直接复用 dist 里上次的 exe，不再调用 cargo。
@@ -67,8 +67,8 @@ while [ $# -gt 0 ]; do
         -n|--no-open) OPEN_APP=0 ;;
         --no-zip)     BUILD_ZIP=0 ;;
         -c|--check)   RUN_CHECKS=1 ;;
-        -f|--fast)    FAST=1 ;;   # 现在默认就是快速构建，保留是为了不打断旧习惯
-        -s|--ship|--full) FAST=0 ;;
+        -f|--fast)    FAST=1 ;;   # 本地反复调试用；默认是完整 LTO 的发布构建
+        -s|--ship|--full) FAST=0 ;;   # 现在默认就是发布构建，保留是为了不打断旧习惯
         --rebuild|--force) FORCE=1 ;;
         -h|--help)    usage; exit 0 ;;
         *)            die "未知参数：$1（用 --help 查看用法）" ;;
@@ -172,7 +172,7 @@ else
     fi
 
     case "$BUILD_MODE" in
-        fast) say "构建 release（快速模式：关闭 LTO；发版请用 --ship）" ;;
+        fast) say "构建 release（快速模式：关闭 LTO）" ;;
         ship) say "构建 release（完整 LTO，较慢，产物体积最小）" ;;
         *)    say "构建 debug（最快，带调试信息）" ;;
     esac
@@ -243,4 +243,4 @@ fi
 say "完成"
 printf '    双击运行：%s\n' "$OUT_DIR/${APP}.exe"
 printf '    以后改了代码：重新运行 ./脚本工具/编译为视窗版本.sh（源码没变会直接复用）\n'
-printf '    发版：加上 --ship 生成体积最小的完整 LTO 构建\n'
+printf '    本地快速调试：加上 --fast 关闭 LTO，编译更快\n'
