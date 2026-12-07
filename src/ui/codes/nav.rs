@@ -11,11 +11,10 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         .center_y()
         .offset(0.0, s.bottom_content_y());
     content = content.child(nav_item(
-        t,
         "nav/codes",
         i18n::t("nav.codes"),
         icons::shield(
-            20.0,
+            26.0,
             if active == Screen::Codes {
                 t.brand
             } else {
@@ -40,14 +39,13 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
                 s.add = crate::model::AddForm::default();
                 s.go(Screen::Add);
             })
-            .child(icons::plus(20.0, t.on_brand)),
+            .child(icons::plus(26.0, t.on_brand)),
     );
     content = content.child(nav_item(
-        t,
         "nav/settings",
         i18n::t("nav.settings"),
         icons::gear(
-            20.0,
+            26.0,
             if active == Screen::Settings {
                 t.brand
             } else {
@@ -65,7 +63,7 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         .child(content)
 }
 
-fn nav_item<F>(t: &AppTheme, key: &str, label: &str, icon: El, on: F) -> El
+fn nav_item<F>(key: &str, label: &str, icon: El, on: F) -> El
 where
     F: Fn(&mut State) + 'static,
 {
@@ -76,9 +74,7 @@ where
         .focusable(true)
         .grow(1.0)
         .h_full()
-        .gap(3.0)
         .center()
         .on_press(on)
         .child(icon)
-        .child(text(label.to_string()).font(CAPTION).color(t.muted))
 }
