@@ -13,13 +13,13 @@ fn the_platform_gate_opens_the_next_launch() {
         r.state.unlock_with_gate(),
         "a gated device starts the OS prompt"
     );
-    assert!(r.state.finish_gate_job(true, 0.0));
+    assert!(r.state.finish_gate_job(Ok(())));
     assert!(r.state.vault.is_some());
 
     let mut restarted = State::new_at(dir.join("prefs.json"));
     restarted.vault_path = r.state.vault_path.clone();
     restarted.key_store = key_store;
-    restarted.gate.platform = Some(true);
+    restarted.gate.platform = model::PlatformGate::Present;
     assert!(
         open_with_os(&mut restarted),
         "the gate opens it next launch"
@@ -37,7 +37,7 @@ fn auto_lock_picker_can_select_never() {
     state.vault_path = vault_path;
     state.vault = Some(vault);
     state.screen = Screen::Settings;
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     let mut r = rt(state);
     assert!(r.find("settings/lock-trigger").is_some());
     tap(&mut r, "settings/lock-trigger");
@@ -66,7 +66,7 @@ fn auto_lock_picker_applies_selected_minutes() {
     let dir = temp_dir("lock-minutes");
     let mut state = State::with_fixtures_at(dir.join("prefs.json"));
     state.screen = Screen::Settings;
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     let mut r = rt(state);
     tap(&mut r, "settings/lock-trigger");
     assert!(r.find("option6").is_some());
@@ -173,7 +173,7 @@ fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
     state.creating = true;
     state.screen = Screen::Unlock;
     state.key_store = Arc::new(MemoryKeyStore::default());
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
 
     let mut r = rt(state);
     assert!(r.find("gate/start").is_some(), "the start page is up");
@@ -185,7 +185,7 @@ fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
     // The button only starts the OS prompt; the verdict lands in poll.
     assert!(r.state.setup_gate());
     assert_eq!(r.state.gate.job, Some(model::GateJob::Setup));
-    assert!(r.state.finish_gate_job(true, 0.0));
+    assert!(r.state.finish_gate_job(Ok(())));
 
     assert_eq!(r.state.screen, Screen::Codes);
     assert!(r.state.vault.is_some());
@@ -200,7 +200,7 @@ fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
     let mut restarted = State::new_at(prefs);
     restarted.vault_path = vault_path;
     restarted.key_store = key_store;
-    restarted.gate.platform = Some(true);
+    restarted.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut restarted), "the OS gate opens it again");
     assert_eq!(restarted.screen, Screen::Codes);
     let _ = std::fs::remove_dir_all(dir);
@@ -216,7 +216,7 @@ fn a_locked_vault_requires_the_platform_gate_again() {
     assert!(r.find("gate/unlock").is_some());
     assert!(r.find("unlock/password").is_none());
     assert!(r.state.unlock_with_gate());
-    assert!(r.state.finish_gate_job(true, 0.0));
+    assert!(r.state.finish_gate_job(Ok(())));
     assert!(r.state.vault.is_some(), "the verified gate unlocks");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -263,5 +263,106 @@ fn idle_auto_lock_waits_for_focus_before_prompting() {
     assert!(r.state.resume_gate_unlock());
     assert_eq!(r.state.gate.job, Some(model::GateJob::Unlock));
     assert!(!r.state.gate.auto_unlock_pending);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A probe that could not run is not "this device has no gate": the vault stays closed.
+/// The old `bool` collapsed `Failed`/`LockedOut` into `false` and opened from the keystore.
+#[test]
+fn a_probe_that_cannot_run_keeps_the_vault_closed() {
+    let (mut state, dir) = fresh_gated_state("gate-probe-failed");
+    state.lock();
+    state.gate.platform = model::PlatformGate::Unknown;
+    assert!(state.land_gate_probe(Err(rune::UserPresenceError::Failed(
+        "sensor unavailable".into()
+    ))));
+    assert_eq!(
+        state.gate.platform,
+        model::PlatformGate::Refused(crate::gate::FAILED)
+    );
+    assert_eq!(state.gate_refused(), Some(crate::gate::FAILED));
+    assert!(
+        state.vault.is_none(),
+        "a failed probe must not release the keystore key"
+    );
+    assert_eq!(state.screen, Screen::Unlock);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A locked-out sensor is a gate that refuses, not a device without one.
+#[test]
+fn a_locked_out_probe_fails_closed() {
+    let (mut state, dir) = fresh_gated_state("gate-probe-locked");
+    state.lock();
+    state.gate.platform = model::PlatformGate::Unknown;
+    assert!(state.land_gate_probe(Err(rune::UserPresenceError::LockedOut)));
+    assert_eq!(
+        state.gate.platform,
+        model::PlatformGate::Refused(crate::gate::LOCKED_OUT)
+    );
+    assert!(state.vault.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A device with nothing enrolled has no gate step: the keystore's at-rest protection
+/// opens it, and the UI says so.
+#[test]
+fn a_device_with_nothing_enrolled_opens_from_the_keystore() {
+    let (mut state, dir) = fresh_gated_state("gate-probe-absent");
+    state.lock();
+    state.gate.platform = model::PlatformGate::Unknown;
+    assert!(state.land_gate_probe(Err(rune::UserPresenceError::NotEnrolled)));
+    assert_eq!(state.gate.platform, model::PlatformGate::Absent);
+    assert!(state.vault.is_some(), "no gate means the keystore opens it");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Closing the system sheet is not an authentication failure: no notice, no log line,
+/// and the vault stays locked.
+#[test]
+fn a_cancelled_verification_is_silent() {
+    let (mut state, dir) = fresh_gated_state("gate-cancelled");
+    state.lock();
+    state.gate.platform = model::PlatformGate::Present;
+    assert!(state.start_gate_prompt(model::GateJob::Unlock));
+    let generation = state.gate.generation;
+    assert!(state.finish_gate_answer(generation, Err(rune::UserPresenceError::Cancelled)));
+    assert!(state.gate.job.is_none());
+    assert!(
+        state.gate.auth_error.is_none(),
+        "a dismissed prompt must not read as a failed unlock"
+    );
+    assert!(state.vault.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A verdict from a prompt a lock abandoned can never release the key: the generation
+/// fence is what makes the lock authoritative.
+#[test]
+fn a_stale_verdict_cannot_unlock_after_a_lock() {
+    let (mut state, dir) = fresh_gated_state("gate-stale");
+    assert!(state.start_gate_prompt(model::GateJob::Unlock));
+    let generation = state.gate.generation;
+    state.lock();
+    assert!(
+        !state.finish_gate_answer(generation, Ok(())),
+        "the answer belongs to the prompt the lock abandoned"
+    );
+    assert!(state.vault.is_none());
+    assert_eq!(state.screen, Screen::Unlock);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Running out of retries is a refusal, not a fallback to the keystore.
+#[test]
+fn a_locked_out_verification_fails_closed() {
+    let (mut state, dir) = fresh_gated_state("gate-locked-verify");
+    state.lock();
+    state.gate.platform = model::PlatformGate::Present;
+    assert!(state.start_gate_prompt(model::GateJob::Unlock));
+    let generation = state.gate.generation;
+    assert!(state.finish_gate_answer(generation, Err(rune::UserPresenceError::LockedOut)));
+    assert_eq!(state.gate.auth_error, Some(crate::gate::LOCKED_OUT));
+    assert!(state.vault.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }

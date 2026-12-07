@@ -119,7 +119,7 @@ fn fresh_gated_state(tag: &str) -> (State, std::path::PathBuf) {
     let mut state = State::new_at(dir.join("prefs.json"));
     state.vault_path = dir.join("vault.dat");
     state.key_store = Arc::new(MemoryKeyStore::default());
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(state.create_vault());
     (state, dir)
 }
@@ -127,7 +127,7 @@ fn fresh_gated_state(tag: &str) -> (State, std::path::PathBuf) {
 /// Land a successful OS verification, exactly as `poll` does after the prompt.
 fn open_with_os(state: &mut State) -> bool {
     state.gate.job = Some(model::GateJob::Unlock);
-    state.finish_gate_job(true, 0.0)
+    state.finish_gate_job(Ok(()))
 }
 
 /// Drags the element under `key` sideways with the mouse, stepping frames between the

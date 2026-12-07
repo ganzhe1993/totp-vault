@@ -49,7 +49,7 @@ fn google_transfer_imports_accounts_and_overwrites_a_second_scan() {
     let mut reopened = State::with_fixtures_at(state.prefs_path.clone());
     reopened.vault_path = state.vault_path.clone();
     reopened.key_store = state.key_store.clone();
-    reopened.gate.platform = Some(true);
+    reopened.gate.platform = model::PlatformGate::Present;
     assert!(
         open_with_os(&mut reopened),
         "{:?}",

@@ -20,7 +20,7 @@ mod types;
 mod vault;
 
 pub use crate::prefs::ThemeChoice;
-pub use state::State;
+pub use state::{PlatformGate, State};
 pub use types::*;
 
 pub const PHONE_W: f32 = 390.0;

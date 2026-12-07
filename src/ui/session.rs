@@ -49,6 +49,8 @@ pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
     let available = s.platform_gate_available();
     let note = if pending {
         crate::gate::CHECKING
+    } else if let Some(reason) = s.gate_refused() {
+        reason
     } else if available {
         crate::gate::NOTE
     } else {
@@ -99,6 +101,8 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
                 .color(t.muted)
                 .wrap(),
         );
+    } else if let Some(reason) = s.gate_refused() {
+        items.push(text(i18n::t(reason)).font(BODY).color(t.muted).wrap());
     } else if !available {
         items.push(
             text(i18n::t(crate::gate::NO_PLATFORM))
@@ -121,7 +125,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
             ));
         }
     }
-    let label = if available {
+    let label = if available || s.gate_refused().is_some() {
         i18n::t(crate::gate::USE)
     } else {
         i18n::t("gate.unlock")
@@ -131,7 +135,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
             t,
             label,
             "gate/unlock",
-            s.gate.job.is_none(),
+            s.gate_prompt_idle(),
             |s: &mut State| {
                 let _ = s.unlock_with_gate();
             },

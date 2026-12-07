@@ -7,7 +7,7 @@ use super::*;
 fn opening_the_vault_with_credentials_owes_one_sync_round() {
     let (mut state, dir, _rk) = state_with_vault("gate-sync", 0);
     state.vault = None;
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut state));
     assert!(state.net.credentials.is_none());
     assert!(
@@ -33,7 +33,7 @@ fn opening_the_vault_with_credentials_owes_one_sync_round() {
         !state.net.unlock_sync,
         "locking drops the round that never ran"
     );
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut state));
     assert!(state.net.credentials.is_some());
     assert!(
@@ -342,7 +342,7 @@ fn a_synced_round_is_persisted_across_a_relock() {
 
     // A relock rebuilds everything from the file: only what was saved survives.
     r.state.lock();
-    r.state.gate.platform = Some(true);
+    r.state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut r.state), "{:?}", r.state.gate.auth_error);
     let restored = r
         .state
@@ -388,7 +388,7 @@ fn a_remote_delete_is_not_resurrected_by_the_local_file() {
     }
     assert!(r.state.entries.is_empty(), "the remote tombstone wins");
     r.state.lock();
-    r.state.gate.platform = Some(true);
+    r.state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut r.state), "{:?}", r.state.gate.auth_error);
     assert!(
         r.state.entries.iter().all(|e| e.key != key),
@@ -414,7 +414,7 @@ fn restoring_a_trashed_entry_brings_its_payload_back() {
     state.persist().unwrap();
 
     state.lock();
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut state), "{:?}", state.gate.auth_error);
     assert!(state
         .entries
@@ -442,7 +442,7 @@ fn restoring_a_trashed_entry_brings_its_payload_back() {
     );
 
     state.lock();
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut state), "{:?}", state.gate.auth_error);
     let again = state.entries.iter().find(|e| e.key == key).unwrap();
     assert_eq!(
@@ -469,7 +469,7 @@ fn purging_a_trashed_entry_leaves_an_empty_tombstone() {
     state.persist().unwrap();
 
     state.lock();
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut state), "{:?}", state.gate.auth_error);
     let tombstone = state.entries.iter().find(|e| e.key == key).unwrap();
     assert!(tombstone.is_purged(), "a permanent delete stays a marker");
@@ -516,7 +516,7 @@ fn reopening_the_vault_keeps_the_hlc_high_water_mark() {
     state.vault.as_mut().unwrap().save(vec![record]).unwrap();
 
     state.lock();
-    state.gate.platform = Some(true);
+    state.gate.platform = model::PlatformGate::Present;
     assert!(open_with_os(&mut state), "{:?}", state.gate.auth_error);
     state.add.name = rune::TextEdit::new("alice@example.com");
     state.add.secret = rune::TextEdit::new("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP");

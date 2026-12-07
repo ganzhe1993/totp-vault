@@ -7,6 +7,7 @@ pub(crate) type Scene = (&'static str, fn(&mut State));
 
 pub(crate) const SCENES: &[Scene] = &[
     ("unlock", scene_unlock),
+    ("unlock-locked-out", scene_unlock_locked_out),
     ("unlock-de", scene_unlock_de),
     ("unlock-el", scene_unlock_el),
     ("unlock-es", scene_unlock_es),
@@ -76,14 +77,21 @@ pub(crate) fn scene_unlock(s: &mut State) {
     s.vault = None;
     s.entries.clear();
     s.gate.auth_error = None;
-    s.gate.platform = Some(true);
+    s.gate.platform = model::PlatformGate::Present;
+}
+
+/// The sensor is locked out: a gate that refuses, with the long explanation in the
+/// note slot and the button still offering a retry.
+pub(crate) fn scene_unlock_locked_out(s: &mut State) {
+    scene_unlock(s);
+    s.gate.platform = model::PlatformGate::Refused(crate::gate::LOCKED_OUT);
 }
 
 pub(crate) fn scene_create(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Unlock;
     s.creating = true;
-    s.gate.platform = Some(true);
+    s.gate.platform = model::PlatformGate::Present;
     s.gate.auth_error = None;
 }
 
@@ -149,7 +157,7 @@ pub(crate) fn scene_settings(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Settings;
     // The shipped default: a device with an enrolled platform gate.
-    s.gate.platform = Some(true);
+    s.gate.platform = model::PlatformGate::Present;
 }
 
 pub(crate) fn scene_settings_hi(s: &mut State) {
@@ -185,7 +193,7 @@ pub(crate) fn scene_settings_mobile(s: &mut State) {
 /// Settings on a phone whose gate is biometric: auto-lock is stated, not pickable.
 pub(crate) fn scene_settings_biometric(s: &mut State) {
     scene_settings_mobile(s);
-    s.gate.platform = Some(true);
+    s.gate.platform = model::PlatformGate::Present;
     s.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
     s.prefs.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
 }

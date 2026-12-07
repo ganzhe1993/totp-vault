@@ -9,9 +9,13 @@
         android:targetSdkVersion="35" />
 
     <!-- Cloudflare D1 sync is opt-in, but the app is useless without the permission once it is
-         configured, so it is declared up front. No other permission is requested: no camera
-         (Android uses the image path), no storage, no location. -->
+         configured, so it is declared up front. No camera (Android uses the image path), no
+         storage, no location. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The Android gate is Rune's Tx::request_user_presence: BiometricPrompt on API 28+
+         (reviewable as USE_BIOMETRIC) and KeyguardManager's device-credential confirmation on
+         API 26-27. BiometricPrompt refuses to show without this permission. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:label="TOTP Vault"

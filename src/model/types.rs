@@ -30,8 +30,9 @@ pub enum SyncState {
 }
 
 /// Which action asked for the platform gate's system prompt (Windows Hello, Touch ID).
-/// The prompt runs on a worker, so the verdict lands later in `poll`; this tag makes only
-/// the action that started it consume the answer. One prompt at a time.
+/// On desktop the prompt runs on a worker and its verdict lands in `poll`; on Android it goes
+/// through Rune's presence API and its callback lands the same way. This tag makes only the
+/// action that started it consume the answer. One prompt at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GateJob {
     /// Open the vault on the unlock screen.

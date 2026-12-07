@@ -36,7 +36,9 @@ impl State {
     /// A mobile biometric gate is the only such case: it is the platform the user
     /// can pick up and hand over, so an idle timer is not enough.
     pub fn requires_immediate_lock(&self) -> bool {
-        self.mobile && self.platform_gate_available()
+        // A refused gate (locked out, OS error) still exists: forgetting it here would
+        // drop the immediate lock and let a phone sit unlocked on the code list.
+        self.mobile && self.platform_gate_present()
     }
 
     /// Store the forced policy without writing a file. Called while a state is

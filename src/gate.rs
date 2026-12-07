@@ -5,6 +5,21 @@
 //! user (Windows Hello, Touch ID / Face ID, or polkit on Linux). A device with no enrolled
 //! platform gate opens under the keystore's own at-rest protection, and the UI says
 //! so plainly instead of inventing a weaker second secret.
+//!
+//! Android is the one target that does not live in this module: Rune's
+//! [`Tx::request_user_presence`](rune::Tx::request_user_presence) owns the
+//! `BiometricPrompt` there (API 26+, no AndroidX), so `model::gate` hands it the request
+//! from `poll`. The other targets answer through the [`platform_verify`] worker below.
+//!
+//! The result type is Rune's [`UserPresenceResult`]: a probe or prompt that cannot
+//! verify is not a boolean. `Unavailable`/`NotEnrolled` mean "this device has no gate"
+//! (keystore protection is all there is), while `LockedOut`/`Failed` mean the gate
+//! exists but refuses right now and the app must fail closed.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use rune::{UserPresenceError, UserPresenceResult};
 
 /// User-facing copy for the platform gate. Windows Hello is the OS feature, and it may ask
 /// for the Hello PIN, so the Windows build must not say "biometric", "face" or "fingerprint".
@@ -12,6 +27,8 @@ pub const LABEL: &str = if cfg!(target_os = "windows") {
     "gate.hello"
 } else if cfg!(target_os = "linux") {
     "gate.system"
+} else if cfg!(target_os = "android") {
+    "gate.android"
 } else {
     "gate.biometric"
 };
@@ -19,6 +36,8 @@ pub const NOTE: &str = if cfg!(target_os = "windows") {
     "gate.hello_note"
 } else if cfg!(target_os = "linux") {
     "gate.system_note"
+} else if cfg!(target_os = "android") {
+    "gate.android_note"
 } else {
     "gate.biometric_note"
 };
@@ -26,6 +45,8 @@ pub const USE: &str = if cfg!(target_os = "windows") {
     "gate.use_hello"
 } else if cfg!(target_os = "linux") {
     "gate.use_system"
+} else if cfg!(target_os = "android") {
+    "gate.use_android"
 } else {
     "gate.use_biometric"
 };
@@ -33,6 +54,8 @@ pub const FAILED: &str = if cfg!(target_os = "windows") {
     "gate.hello_failed"
 } else if cfg!(target_os = "linux") {
     "gate.system_failed"
+} else if cfg!(target_os = "android") {
+    "gate.android_failed"
 } else {
     "gate.biometric_failed"
 };
@@ -43,11 +66,51 @@ pub const FAILED: &str = if cfg!(target_os = "windows") {
 pub const NO_PLATFORM: &str = "gate.platform_missing";
 /// The startup probe has not landed yet; the gate screens must not guess.
 pub const CHECKING: &str = "gate.checking";
+/// The gate exists but stopped verifying. Failing closed is the only safe answer:
+/// opening from the keystore here would skip a verification the device promises.
+pub const LOCKED_OUT: &str = "gate.locked_out";
+/// A prompt reported the credential is no longer enrolled. The attempt stays closed;
+/// the next one opens under the keystore, so the notice says what is about to happen.
+pub const NOT_ENROLLED: &str = "gate.not_enrolled";
+/// A prompt could not run (sensor busy, OS API error). Fail closed and retry.
+/// Android maps this to "no gate" instead (its probe is the first prompt).
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub const UNAVAILABLE: &str = "gate.unavailable";
+/// The reason shown in the OS prompt (Apple `localizedReason`, Windows Hello's message).
+/// Unused on Linux and in test builds, where no real OS prompt is raised.
+#[allow(dead_code)]
+pub const REASON: &str = "gate.biometric_reason";
+/// Android's prompt title wants a sentence, not the lowercase reason fragment Apple takes.
+#[cfg(target_os = "android")]
+pub const TITLE: &str = "gate.biometric_title";
+
+/// Cancels the prompt a worker is showing. A lock flips this token and wakes the worker's
+/// wait, so Apple's sheet is dismissed immediately instead of lingering for the timeout;
+/// Windows and polkit cannot dismiss their system UI, but their verdict is fenced out.
+#[derive(Clone, Default)]
+pub struct CancelToken(Arc<AtomicBool>);
+
+impl CancelToken {
+    /// Mark the running prompt stale. The worker returns `Cancelled` as soon as it notices.
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether the prompt was abandoned, so the worker should stop waiting.
+    #[cfg_attr(any(test, target_os = "android"), allow(dead_code))]
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
 
 /// Whether this device offers the platform gate (Hello, Touch ID, or polkit). Called only
 /// from a worker: the check is itself a platform call (WinRT async, a pkexec version probe,
 /// an LAContext preflight), so a view or a UI handler must never wait for it.
-pub fn platform_available() -> bool {
+///
+/// `Unavailable`/`NotEnrolled` say there is no gate to run; `LockedOut`/`Failed` say the
+/// gate exists and must not be skipped.
+#[cfg_attr(any(test, target_os = "android"), allow(dead_code))]
+pub fn platform_available() -> UserPresenceResult {
     platform::available()
 }
 
@@ -57,9 +120,10 @@ pub fn platform_available() -> bool {
 ///
 /// `parent` is the native window handle used to own the prompt on Windows. Without it a
 /// desktop `UserConsentVerifier` prompt can open behind the window, which looks exactly
-/// like a frozen app.
-pub fn platform_verify(parent: Option<isize>) -> bool {
-    platform::verify(parent)
+/// like a frozen app. `cancel` is flipped when the vault locks while the prompt is up.
+#[cfg_attr(any(test, target_os = "android"), allow(dead_code))]
+pub fn platform_verify(parent: Option<isize>, cancel: &CancelToken) -> UserPresenceResult {
+    platform::verify(parent, cancel)
 }
 
 /// The parent handle for the system prompt. Only Windows needs one; every other target
@@ -81,39 +145,65 @@ pub fn parent_handle(_window: &rune::WindowHandle) -> Option<isize> {
     None
 }
 
+#[cfg_attr(any(test, target_os = "android"), allow(dead_code))]
 mod platform {
+    use super::{CancelToken, UserPresenceError, UserPresenceResult};
+
     /// Ubuntu and every other polkit desktop: `pkexec` asks the session's authentication
     /// agent for an administrator password, then runs a no-op as root. There is no API to ask
     /// "would this prompt?", so the probe requires a graphical session: without a display
     /// there is no agent to draw the dialog and the app would be unopenable.
     #[cfg(target_os = "linux")]
-    fn polkit_ready() -> bool {
-        let graphical =
-            std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
-        graphical
-            && std::process::Command::new("pkexec")
-                .arg("--version")
-                .output()
-                .is_ok_and(|out| out.status.success())
+    fn graphical() -> bool {
+        std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some()
     }
 
     #[cfg(target_os = "linux")]
-    pub fn available() -> bool {
-        polkit_ready()
+    pub fn available() -> UserPresenceResult {
+        if !graphical() {
+            // No agent to draw the dialog: this session has no gate step.
+            return Err(UserPresenceError::Unavailable);
+        }
+        match std::process::Command::new("pkexec")
+            .arg("--version")
+            .output()
+        {
+            Ok(out) if out.status.success() => Ok(()),
+            // Installed but broken (wrong permissions, a policy error): fail closed.
+            Ok(_) => Err(UserPresenceError::Failed("pkexec probe failed".into())),
+            // Not installed: no gate step, exactly like a desktop without polkit.
+            Err(_) => Err(UserPresenceError::Unavailable),
+        }
     }
 
     #[cfg(target_os = "linux")]
-    pub fn verify(_parent: Option<isize>) -> bool {
-        if !polkit_ready() {
-            return false;
+    pub fn verify(_parent: Option<isize>, cancel: &CancelToken) -> UserPresenceResult {
+        if cancel.is_cancelled() {
+            return Err(UserPresenceError::Cancelled);
+        }
+        if !graphical() {
+            return Err(UserPresenceError::Unavailable);
         }
         // The polkit dialog is drawn by the system; the app only sees the exit status.
         // `/usr/bin/true` is the no-op that proves the authorization; nothing of ours runs as root.
-        std::process::Command::new("pkexec")
+        match std::process::Command::new("pkexec")
             .arg("/usr/bin/true")
             .output()
-            .map(|out| out.status.success())
-            .unwrap_or(false)
+        {
+            Ok(out) if out.status.success() => Ok(()),
+            Ok(out) => match out.status.code() {
+                // polkit's "the user dismissed the authentication dialog".
+                Some(126) => Err(UserPresenceError::Cancelled),
+                Some(127) => Err(UserPresenceError::Failed(
+                    "polkit did not authorize the request".into(),
+                )),
+                other => Err(UserPresenceError::Failed(format!(
+                    "pkexec exited with {}",
+                    other.map_or_else(|| "a signal".to_string(), |code| code.to_string())
+                ))),
+            },
+            Err(_) => Err(UserPresenceError::Unavailable),
+        }
     }
 
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -128,8 +218,11 @@ mod platform {
         target_os = "ios",
         target_os = "windows"
     )))]
-    pub fn available() -> bool {
-        false
+    #[allow(dead_code)]
+    pub fn available() -> UserPresenceResult {
+        // Android answers through `Tx::request_user_presence`; every other target here
+        // (web, embedded views) has no platform gate in Rune v1.
+        Err(UserPresenceError::Unavailable)
     }
 
     #[cfg(not(any(
@@ -138,12 +231,13 @@ mod platform {
         target_os = "ios",
         target_os = "windows"
     )))]
-    pub fn verify(_parent: Option<isize>) -> bool {
-        false
+    #[allow(dead_code)]
+    pub fn verify(_parent: Option<isize>, _cancel: &CancelToken) -> UserPresenceResult {
+        Err(UserPresenceError::Unavailable)
     }
 
     /// LocalAuthentication: the system owns the sensor and the prompt; the app only receives
-    /// a boolean. This is an audited `unsafe` island because objc2 exposes every Objective-C
+    /// a verdict. This is an audited `unsafe` island because objc2 exposes every Objective-C
     /// call as unsafe.
     ///
     /// `evaluatePolicy` is asynchronous and its reply runs on a private framework queue (see
@@ -155,16 +249,20 @@ mod platform {
     #[allow(unsafe_code)]
     mod apple {
         use std::sync::mpsc;
-        use std::time::Duration;
+        use std::time::{Duration, Instant};
 
         use block2::RcBlock;
         use objc2::runtime::Bool;
         use objc2_foundation::{NSError, NSString};
-        use objc2_local_authentication::{LAContext, LAPolicy};
+        use objc2_local_authentication::{LAContext, LAError, LAPolicy};
+
+        use super::{CancelToken, UserPresenceError, UserPresenceResult};
 
         /// Keep the dialog open while the user reaches for the sensor, but never
         /// leave a gate call waiting forever.
         const TIMEOUT: Duration = Duration::from_secs(90);
+        /// How often a waiting worker checks whether the vault locked underneath it.
+        const POLL: Duration = Duration::from_millis(50);
 
         fn policy() -> LAPolicy {
             // Biometrics only, never `DeviceOwnerAuthentication`: the PIN fallback that policy
@@ -172,49 +270,96 @@ mod platform {
             LAPolicy::DeviceOwnerAuthenticationWithBiometrics
         }
 
+        /// Map an `LAError` code to the framework's typed outcome. Lockout is not "no
+        /// gate": the device has an enrolled biometric and must fail closed.
+        fn map_error(code: isize) -> UserPresenceError {
+            match code {
+                c if c == LAError::UserCancel.0
+                    || c == LAError::UserFallback.0
+                    || c == LAError::SystemCancel.0 =>
+                {
+                    UserPresenceError::Cancelled
+                }
+                c if c == LAError::BiometryNotEnrolled.0 || c == LAError::PasscodeNotSet.0 => {
+                    UserPresenceError::NotEnrolled
+                }
+                c if c == LAError::BiometryNotAvailable.0 => UserPresenceError::Unavailable,
+                c if c == LAError::BiometryLockout.0 => UserPresenceError::LockedOut,
+                c if c == LAError::AuthenticationFailed.0 => {
+                    UserPresenceError::Failed("authentication failed".into())
+                }
+                other => UserPresenceError::Failed(format!("LocalAuthentication error {other}")),
+            }
+        }
+
         /// True only when a fingerprint/face is enrolled and the sensor is usable right now.
-        pub fn available() -> bool {
+        pub fn available() -> UserPresenceResult {
             // Headless tests must never depend on the machine's sensor or raise a system
             // prompt: the first-run tests bind the PIN path and would otherwise flip to
             // biometric on whichever Mac runs them.
             #[cfg(test)]
             {
-                false
+                Err(UserPresenceError::Unavailable)
             }
             #[cfg(not(test))]
             {
                 // SAFETY: `new` initializes a fresh LAContext; `canEvaluatePolicy` is a local
                 // preflight query that shows no UI and returns an owned error on failure.
                 unsafe {
-                    let context = LAContext::new();
-                    context.canEvaluatePolicy_error(policy()).is_ok()
+                    match LAContext::new().canEvaluatePolicy_error(policy()) {
+                        Ok(()) => Ok(()),
+                        Err(error) => Err(map_error(error.code())),
+                    }
                 }
             }
         }
 
         /// Show the system biometric sheet and wait for its verdict (gate worker only).
-        pub fn verify(_parent: Option<isize>) -> bool {
-            if !available() {
-                return false;
+        pub fn verify(_parent: Option<isize>, cancel: &CancelToken) -> UserPresenceResult {
+            if cancel.is_cancelled() {
+                return Err(UserPresenceError::Cancelled);
             }
-            let reason = NSString::from_str(crate::i18n::t("gate.biometric_reason"));
-            let (sender, receiver) = mpsc::channel();
-            let reply = RcBlock::new(move |success: Bool, _error: *mut NSError| {
+            available()?;
+            let reason = NSString::from_str(crate::i18n::t(crate::gate::REASON));
+            let (sender, receiver) = mpsc::channel::<(bool, isize)>();
+            let reply = RcBlock::new(move |success: Bool, error: *mut NSError| {
+                // Map inside the block: the NSError pointer only lives for this call.
+                // SAFETY: the pointer is either null or a live NSError for the call.
+                let code = unsafe { error.as_ref().map_or(0, |error| error.code()) };
                 // The receiver may be gone after a timeout; that is not an error.
-                let _ = sender.send(success.as_bool());
+                let _ = sender.send((success.as_bool(), code));
             });
             // SAFETY: the context stays alive for the whole call, the reason is a non-empty
             // NSString, and the reply block matches `BOOL (^)(BOOL, NSError *)`.
             unsafe {
                 let context = LAContext::new();
                 context.evaluatePolicy_localizedReason_reply(policy(), &reason, &reply);
-                match receiver.recv_timeout(TIMEOUT) {
-                    Ok(ok) => ok,
-                    Err(_) => {
-                        // Cancel the pending evaluation so dismissing the app cannot leave a
-                        // system sheet waiting on a dead call.
-                        context.invalidate();
-                        false
+                let started = Instant::now();
+                loop {
+                    match receiver.recv_timeout(POLL) {
+                        Ok((true, _)) => return Ok(()),
+                        Ok((false, code)) if code != 0 => return Err(map_error(code)),
+                        Ok((false, _)) => {
+                            return Err(UserPresenceError::Failed("authentication failed".into()))
+                        }
+                        Err(mpsc::RecvTimeoutError::Timeout) => {
+                            if cancel.is_cancelled() {
+                                // Dismiss the sheet the lock walked away from.
+                                context.invalidate();
+                                return Err(UserPresenceError::Cancelled);
+                            }
+                            if started.elapsed() >= TIMEOUT {
+                                context.invalidate();
+                                return Err(UserPresenceError::Failed(
+                                    "the system prompt timed out".into(),
+                                ));
+                            }
+                        }
+                        Err(mpsc::RecvTimeoutError::Disconnected) => {
+                            return Err(UserPresenceError::Failed(
+                                "the system prompt closed without an answer".into(),
+                            ))
+                        }
                     }
                 }
             }
@@ -262,6 +407,8 @@ mod platform {
         #[cfg(not(test))]
         use windows_future::IAsyncOperation;
 
+        use super::{CancelToken, UserPresenceError, UserPresenceResult};
+
         /// Balances the COM apartment this call entered, when it entered one.
         #[cfg(not(test))]
         struct Apartment {
@@ -304,23 +451,45 @@ mod platform {
         /// prompt: the first-run tests bind the PIN path and would otherwise flip to biometric
         /// on whichever Windows machine runs them.
         #[cfg(test)]
-        pub fn available() -> bool {
-            false
+        pub fn available() -> UserPresenceResult {
+            Err(UserPresenceError::Unavailable)
         }
 
         #[cfg(not(test))]
-        pub fn available() -> bool {
+        pub fn available() -> UserPresenceResult {
             let Some(_apartment) = Apartment::enter() else {
-                return false;
+                // Rune's host never initialized COM on this worker and the apartment
+                // could not be entered: this is an error, not "no gate".
+                return Err(UserPresenceError::Failed(
+                    "the COM apartment could not be initialized".into(),
+                ));
             };
-            UserConsentVerifier::CheckAvailabilityAsync()
+            let state = UserConsentVerifier::CheckAvailabilityAsync()
                 .and_then(|op| op.join())
-                .is_ok_and(|state| state == UserConsentVerifierAvailability::Available)
+                .map_err(|_| {
+                    UserPresenceError::Failed("Windows Hello availability check failed".into())
+                })?;
+            if state == UserConsentVerifierAvailability::Available {
+                Ok(())
+            } else if state == UserConsentVerifierAvailability::NotConfiguredForUser {
+                Err(UserPresenceError::NotEnrolled)
+            } else if state == UserConsentVerifierAvailability::DeviceNotPresent
+                || state == UserConsentVerifierAvailability::DisabledByPolicy
+            {
+                // No sensor, or the OS policy disabled Hello: nothing can verify here.
+                Err(UserPresenceError::Unavailable)
+            } else if state == UserConsentVerifierAvailability::DeviceBusy {
+                // Another app owns the sensor right now: retryable, so fail closed.
+                Err(UserPresenceError::Failed("Windows Hello is busy".into()))
+            } else {
+                Err(UserPresenceError::Unavailable)
+            }
         }
 
         #[cfg(test)]
-        pub fn verify(_parent: Option<isize>) -> bool {
-            false
+        #[allow(dead_code)]
+        pub fn verify(_parent: Option<isize>, _cancel: &CancelToken) -> UserPresenceResult {
+            Err(UserPresenceError::Unavailable)
         }
 
         /// Show the system Hello prompt and wait for its verdict. Gate worker only: the UI
@@ -328,14 +497,17 @@ mod platform {
         /// the app window's raw HWND, so the sheet is owned by the window; without it the
         /// prompt can open behind the app.
         #[cfg(not(test))]
-        pub fn verify(parent: Option<isize>) -> bool {
-            if !available() {
-                return false;
+        pub fn verify(parent: Option<isize>, cancel: &CancelToken) -> UserPresenceResult {
+            if cancel.is_cancelled() {
+                return Err(UserPresenceError::Cancelled);
             }
+            available()?;
             let Some(_apartment) = Apartment::enter() else {
-                return false;
+                return Err(UserPresenceError::Failed(
+                    "the COM apartment could not be initialized".into(),
+                ));
             };
-            let reason = HSTRING::from(crate::i18n::t("gate.biometric_reason"));
+            let reason = HSTRING::from(crate::i18n::t(crate::gate::REASON));
             let operation = match parent.filter(|hwnd| *hwnd != 0) {
                 Some(raw) => {
                     let hwnd = HWND(raw as *mut core::ffi::c_void);
@@ -357,19 +529,52 @@ mod platform {
                         // that the sheet is owned by the app window.
                         Err(_) => match UserConsentVerifier::RequestVerificationAsync(&reason) {
                             Ok(operation) => operation,
-                            Err(_) => return false,
+                            Err(_) => {
+                                return Err(UserPresenceError::Failed(
+                                    "the Windows Hello prompt could not be shown".into(),
+                                ))
+                            }
                         },
                     }
                 }
                 // Headless or an early call before the window exists.
                 None => match UserConsentVerifier::RequestVerificationAsync(&reason) {
                     Ok(operation) => operation,
-                    Err(_) => return false,
+                    Err(_) => {
+                        return Err(UserPresenceError::Failed(
+                            "the Windows Hello prompt could not be shown".into(),
+                        ))
+                    }
                 },
             };
-            operation
+            let result = operation
                 .join()
-                .is_ok_and(|result| result == UserConsentVerificationResult::Verified)
+                .map_err(|_| UserPresenceError::Failed("the Windows Hello prompt failed".into()))?;
+            // A lock may have landed while the sheet was up; never report a stale success.
+            if cancel.is_cancelled() {
+                return Err(UserPresenceError::Cancelled);
+            }
+            if result == UserConsentVerificationResult::Verified {
+                Ok(())
+            } else if result == UserConsentVerificationResult::Canceled {
+                Err(UserPresenceError::Cancelled)
+            } else if result == UserConsentVerificationResult::RetriesExhausted {
+                Err(UserPresenceError::LockedOut)
+            } else if result == UserConsentVerificationResult::NotConfiguredForUser {
+                Err(UserPresenceError::NotEnrolled)
+            } else if result == UserConsentVerificationResult::DeviceNotPresent
+                || result == UserConsentVerificationResult::DisabledByPolicy
+            {
+                // The sensor left mid-prompt, or policy turned Hello off: fail closed
+                // rather than demote the device to "no gate".
+                Err(UserPresenceError::Unavailable)
+            } else if result == UserConsentVerificationResult::DeviceBusy {
+                Err(UserPresenceError::Failed("Windows Hello is busy".into()))
+            } else {
+                Err(UserPresenceError::Failed(
+                    "Windows Hello verification failed".into(),
+                ))
+            }
         }
     }
 }

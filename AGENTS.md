@@ -188,9 +188,11 @@ right.
   (nokhwa and objc2 respectively); Android still uses the image path. Apple biometrics come
   from LocalAuthentication on macOS/iOS, Windows uses Windows Hello through
   `UserConsentVerifier` (face, fingerprint, security key or the Hello PIN — the OS chooses).
-  Android BiometricPrompt is not wired, so Android currently has no gate step; don't advertise
-  one, and don't add an app PIN back to fill the gap. Don't advertise a target feature that has
-  no code path.
+  Android takes the gate from Rune's `Tx::request_user_presence` (`BiometricPrompt`, API 26+,
+  device credential allowed), so it has a gate step wherever the device has an enrolled biometric
+  or lock credential; the APK already compiles Rune's `RuneUserPresence.kt`, so never add a second
+  Android biometric bridge, and don't add an app PIN back to fill the gap. Don't advertise a
+  target feature that has no code path.
 
 ## Localisation
 
@@ -418,6 +420,13 @@ do not, plus the evidence that they are true.
   `tx.resize_window_instant`, not `App::on_window_geometry`, which samples the native window on
   every idle turn (an X11 server round trip). (`vendor/winit/src/platform_impl/windows/event_loop.rs`
   `WM_GETMINMAXINFO`, `src/view.rs`)
+
+- **Rune's user-presence API is Android-only in v1, and a cancelled request drops its callback.**
+  `Tx::request_user_presence` answers `Unavailable` on desktop, iOS, web and default embedded
+  views, so an app gating Windows Hello / Touch ID / polkit keeps its own worker; on Android,
+  `cancel_user_presence` (activity pause/teardown) drains the pending callback without running it,
+  so the app must fence by its own generation and never rely on the callback to clear prompt state.
+  (`crates/rune/src/user_presence.rs`, `platform/android/stack.rs`)
 
 ## Pins
 

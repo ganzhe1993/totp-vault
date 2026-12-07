@@ -71,6 +71,8 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
         {
             let gate_value = if s.gate_probe_pending() {
                 i18n::t("gate.checking").to_string()
+            } else if let Some(reason) = s.gate_refused() {
+                i18n::t(reason).to_string()
             } else if s.platform_gate_available() {
                 i18n::t(crate::gate::LABEL).to_string()
             } else {

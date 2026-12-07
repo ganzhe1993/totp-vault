@@ -36,13 +36,16 @@ use scenes::*;
 
 fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
     let gate = s.take_gate_verdict(tx);
-    let probe = s.take_gate_probe();
+    let probe = s.take_gate_probe(tx);
     let import = s.take_import_result(tx);
     let sync = s.take_sync_result(tx);
     let scan = s.take_scan_result(tx);
     let image = s.take_add_image_result(tx);
     let started = s.poll_scan_started();
     let ticked = s.tick(clock, tx);
+    // Android hands the prompt to Rune's presence API after this frame's work, so a
+    // prompt requested by the idle lock, a button or the probe is sent exactly once.
+    let _ = s.issue_gate_prompt(tx);
     gate || probe || import || sync || scan || image || started || ticked
 }
 

@@ -1,5 +1,25 @@
 use super::*;
 
+/// Whether this device can verify the user with the platform's own gate.
+///
+/// The old `Option<bool>` could not tell "no gate exists" from "the gate exists but
+/// cannot run right now", so a locked-out or failing sensor looked like a device with
+/// no gate and the vault opened from the keystore. These are separate states now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PlatformGate {
+    /// The startup probe has not answered yet: no screen may guess either way.
+    #[default]
+    Unknown,
+    /// An enrolled platform gate exists; open only after it verifies.
+    Present,
+    /// No platform gate to run (`Unavailable`/`NotEnrolled`). Opening is left to the
+    /// keystore's own at-rest protection, and the UI says so.
+    Absent,
+    /// The gate exists but refuses (`LockedOut`/`Failed`). Fail closed: the reason is an
+    /// i18n key shown on the gate screen, and the unlock button retries the probe.
+    Refused(&'static str),
+}
+
 /// The platform gate: whether this device has one, the prompt in flight and its verdict.
 #[derive(Default)]
 pub struct Gate {
@@ -17,14 +37,25 @@ pub struct Gate {
     pub window_focused: bool,
     /// The action waiting on the platform prompt, or `None` when no prompt is up.
     pub job: Option<GateJob>,
-    /// Verdict of the running platform prompt. The prompt itself runs on a `Latest` worker
+    /// Identifies the prompt `job` is waiting on. Every start and every cancel bumps it,
+    /// so a verdict from an abandoned prompt can never release the key (Rune's presence
+    /// API fences with a request id for the same reason).
+    pub generation: u64,
+    /// Verdict of the running desktop prompt. The prompt itself runs on a `Latest` worker
     /// (the UI thread must never block in the OS API); `poll` takes the answer here.
-    pub verdict: rune::Latest<bool>,
-    /// Whether the platform gate is enrolled. `None` until the startup probe lands, so
-    /// views never call the (platform, potentially async) availability check themselves.
-    pub platform: Option<bool>,
+    pub verdict: rune::Latest<(u64, rune::UserPresenceResult)>,
+    /// Whether the platform gate is enrolled, absent, or refusing. `Unknown` until the
+    /// startup probe lands, so views never call the platform check themselves.
+    pub platform: PlatformGate,
     /// Pending availability probe; taken in `poll`.
-    pub probe: rune::Latest<bool>,
+    pub probe: rune::Latest<rune::UserPresenceResult>,
+    /// Cancellation for the desktop worker. A lock flips it so Apple's system sheet is
+    /// dismissed instead of staying up after the vault locked.
+    pub cancel: crate::gate::CancelToken,
+    /// Android: the generation `poll` still has to hand to `Tx::request_user_presence`.
+    /// Rune owns the `BiometricPrompt` there, so no worker of ours runs.
+    #[cfg(target_os = "android")]
+    pub wanted: Option<u64>,
     /// Native window handle for the system prompt's owner (Windows Hello). Captured in
     /// `on_ready` from the live window; `None` on every other target.
     pub parent: Option<isize>,
@@ -332,7 +363,7 @@ impl State {
         // Fixtures are not a device: never let a scene claim the real key store.
         s.key_store = Arc::new(crate::keystore::MemoryKeyStore::default());
         // Deterministic gate answer for views; a scene that needs the gate flips it.
-        s.gate.platform = Some(false);
+        s.gate.platform = PlatformGate::Absent;
         s
     }
 
