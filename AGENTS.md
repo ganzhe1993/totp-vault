@@ -36,10 +36,13 @@ More flags (`--at mark:NAME`, `--crop KEY`, `--tree-at`, `--trace`, `--video`) a
 ## Shape
 
 ```
-src/lib.rs     state, AppSpec, App::new(..).on_ready(..).run(), tests
+src/lib.rs     AppSpec, App::new(..).on_ready(..).run(), poll/key/focus wiring
+src/scenes.rs  named headless states: snapshot and test fixtures (hot-patchable)
+src/tests/     Runtime tests, one module per area
 src/main.rs    desktop binary: calls totp_vault::start()
 src/view.rs    fn view(s: &S, cx: &mut Cx<S>) -> El   (hot-patchable)
-src/ui/*.rs    subviews by region                     (in rune.toml patch globs)
+src/ui/<page>/ subviews by page                      (in rune.toml patch globs)
+src/cloud/     D1 transport, credential file, token import, one sync round
 src/model.rs   pure logic, no Rune types
 src/android_jni.rs  audited `unsafe`: JNI_OnLoad -> VM/Application -> ndk-context
 src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthentication)
@@ -57,7 +60,7 @@ Android's credential store. Unsafe code is denied crate-wide except the audited 
 LocalAuthentication calls in `gate::platform::apple` (objc2 methods are unsafe by construction) and
 `CoInitializeEx`/`CoUninitialize` in `gate::platform::windows_hello`.
 
-Keep iterated code in `src/view.rs` / `src/ui/`. Signature, struct, static, import, trait-impl
+Keep iterated code in `src/view.rs` / `src/ui/` / `src/scenes.rs`. Signature, struct, static, import, trait-impl
 and dependency edits force a restart; function bodies patch live.
 
 ## Compatibility

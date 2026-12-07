@@ -2,11 +2,13 @@
 
 ```
 src/main.rs      桌面入口：单实例 claim（headless 除外）→ totp_vault::start()
-src/lib.rs       AppSpec、场景、poll/on_key、Runtime 测试
+src/lib.rs       AppSpec、poll/on_key/焦点回调、Runtime 装配
+src/scenes.rs    命名无头状态：快照与测试共用的夹具
+src/tests/       按领域拆分的 Runtime 测试（codes / entry / gate / sync …）
 src/view.rs      纯 view(s, cx) -> El，浮层（回收站确认、URI、删凭据）
-src/ui/*.rs      codes / session / settings / icons / 共享组件
+src/ui/<page>/   codes / settings / session / scan / icons / 共享组件，每个屏幕一个模块
 src/model.rs     状态、Entry、HLC、持久化、门禁与解锁状态机、设置写入
-src/cloud.rs     SyncTransport 的 D1 实现、凭据加密、一轮同步、错误分类
+src/cloud/       D1 行映射、凭据文件加解密、token 导入、一轮同步、错误分类
 src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端有平台门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID
 src/keystore.rs  vault_key 的唯一持久位置：平台系统钥匙串（可注入测试实现）
 src/gate.rs      打开门禁：只有平台验证（Linux=polkit(pkexec)，macOS/iOS=LocalAuthentication，Windows=Windows Hello），没有应用 PIN

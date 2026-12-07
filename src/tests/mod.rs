@@ -6,15 +6,6 @@ const RK: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUV";
 use rune::{Env, KeyEvent, Runtime};
 
 /// The record key of a built-in fixture account (its secret's digest).
-
-use super::*;
-use crate::keystore::{KeyStore, MemoryKeyStore};
-use std::sync::Arc;
-
-const RK: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUV";
-use rune::{Env, KeyEvent, Runtime};
-
-/// The record key of a built-in fixture account (its secret's digest).
 fn fixture_key(index: usize) -> String {
     const SECRETS: [&str; 3] = [
         "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
@@ -81,8 +72,8 @@ fn tap(rt: &mut Runtime<State>, key: &str) {
     rt.settle_all();
 }
 
-/// An unlocked state backed by a real vault file with `n` accounts in it, so backup
-/// tests exercise `backup::export`/`restore_bytes` instead of fixtures.
+/// An unlocked state backed by a real vault file with `n` accounts in it, so transfer
+/// and sync tests exercise stored records instead of fixtures.
 fn state_with_vault(tag: &str, n: usize) -> (State, std::path::PathBuf, String) {
     let dir = unique_dir(tag);
     let path = dir.join("vault.dat");

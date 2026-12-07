@@ -312,7 +312,7 @@ pub(crate) fn scene_backup_google(s: &mut State) {
 
 /// A published Google Authenticator migration payload (three accounts), used to
 /// exercise the preview/confirm UI without a clipboard or camera.
-const GOOGLE_SAMPLE_URI: &str = "otpauth-migration://offline?data=CjEKCkhlbGxvId6tvu8SGEV4YW1wbGU6YWxpY2VAZ29vZ2xlLmNvbRoHRXhhbXBsZTAC";
+pub(crate) const GOOGLE_SAMPLE_URI: &str = "otpauth-migration://offline?data=CjEKCkhlbGxvId6tvu8SGEV4YW1wbGU6YWxpY2VAZ29vZ2xlLmNvbRoHRXhhbXBsZTAC";
 
 pub(crate) fn scene_google_import(s: &mut State) {
     scene_codes(s);

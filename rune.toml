@@ -3,5 +3,6 @@
 bin = "totp-vault"
 patch = [
     "src/view.rs",
+    "src/scenes.rs",
     "src/ui/**/*.rs",
 ]
