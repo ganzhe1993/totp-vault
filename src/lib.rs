@@ -1059,6 +1059,72 @@ mod tests {
         assert_eq!(parsed.accounts.len(), 3);
     }
 
+    /// Generating one branch's code closes the other: one symbol on screen, and only one
+    /// set of plaintext seeds held in state.
+    #[test]
+    fn generating_one_transfer_code_closes_the_other() {
+        let mut state = State::with_fixtures();
+        state.screen = Screen::Backup;
+        let mut r = rt(state);
+        settle(&mut r);
+
+        tap(&mut r, "backup/same-export");
+        settle(&mut r);
+        assert!(r.find("backup/qr").is_some(), "the app symbol is shown");
+        assert!(
+            r.find("backup/google").is_none(),
+            "the Google branch has no symbol"
+        );
+
+        tap(&mut r, "backup/google-export");
+        settle(&mut r);
+        assert!(r.find("backup/google").is_some());
+        assert!(
+            r.find("backup/qr").is_none(),
+            "the app symbol is closed by the Google code"
+        );
+        assert!(
+            r.state.transfer_qr_frames.is_empty(),
+            "the app payload is dropped, not just hidden"
+        );
+
+        tap(&mut r, "backup/same-export");
+        settle(&mut r);
+        assert!(r.find("backup/qr").is_some());
+        assert!(
+            r.state.google_export.batches.is_empty(),
+            "the Google payload is dropped, not just hidden"
+        );
+    }
+
+    /// Every page of one export fills the same square as the card's other children, so
+    /// paging does not resize the symbol or move the pager.
+    #[test]
+    fn every_transfer_page_uses_the_same_square() {
+        let mut state = State::with_fixtures();
+        scene_backup_qr_multi(&mut state);
+        let mut r = rt(state);
+        r.settle_all();
+        let first = r.presented("backup/qr").expect("the first symbol").0;
+        assert!(
+            (first[2] - first[3]).abs() < 0.5,
+            "the tile is square: {first:?}"
+        );
+        assert!(
+            first[2] > 300.0,
+            "the tile fills the card, like the button above it: {first:?}"
+        );
+
+        r.state.step_transfer_qr(1);
+        r.invalidate();
+        r.settle_all();
+        let second = r.presented("backup/qr").expect("the second symbol").0;
+        assert!(
+            first.iter().zip(second.iter()).all(|(a, b)| (a - b).abs() < 0.5),
+            "page 2 must land where page 1 was: {first:?} vs {second:?}"
+        );
+    }
+
     #[test]
     fn codes_are_visible() {
         let r = rt(State::with_fixtures());
