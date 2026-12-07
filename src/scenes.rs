@@ -20,6 +20,7 @@ pub(crate) const SCENES: &[Scene] = &[
     ("codes", scene_codes),
     ("codes-empty", scene_codes_empty),
     ("codes-search", scene_codes_search),
+    ("codes-no-matches", scene_codes_no_matches),
     ("codes-menu", scene_codes_menu),
     ("codes-swiped", scene_codes_swiped),
     ("codes-uri-sheet", scene_codes_uri_sheet),
@@ -107,6 +108,11 @@ pub(crate) fn scene_codes_empty(s: &mut State) {
 pub(crate) fn scene_codes_search(s: &mut State) {
     scene_codes(s);
     s.search = rune::TextEdit::new("git");
+}
+
+pub(crate) fn scene_codes_no_matches(s: &mut State) {
+    scene_codes(s);
+    s.search = rune::TextEdit::new("alp");
 }
 
 pub(crate) fn scene_codes_menu(s: &mut State) {

@@ -77,12 +77,24 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     let visible = s.visible();
     let mut items: Vec<El> = Vec::new();
     if visible.is_empty() {
-        items.push(ui::empty(
-            t,
-            icons::shield(26.0, t.faint),
-            i18n::t("codes.empty"),
-            i18n::t("codes.empty_body"),
-        ));
+        // A query that hides every card is not an empty vault: telling someone to add a
+        // secret they already have is worse than saying the search found nothing.
+        let empty = if s.no_matches() {
+            ui::empty(
+                t,
+                icon(k.glyph.search, 24.0).color(t.faint),
+                i18n::t("codes.no_matches"),
+                i18n::t("codes.no_matches_body"),
+            )
+        } else {
+            ui::empty(
+                t,
+                icons::shield(26.0, t.faint),
+                i18n::t("codes.empty"),
+                i18n::t("codes.empty_body"),
+            )
+        };
+        items.push(empty.key("codes/empty"));
     }
     for e in visible {
         items.push(card(s, t, k, e, now));

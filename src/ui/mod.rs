@@ -472,6 +472,7 @@ pub fn empty(t: &AppTheme, glyph: El, title: impl Into<String>, body: impl Into<
             text(body.into())
                 .font(BODY)
                 .color(t.muted)
+                .w_full()
                 .wrap()
                 .align(Align::Center),
         )

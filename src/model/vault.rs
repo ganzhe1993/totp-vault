@@ -1,6 +1,14 @@
 use super::types::{hlc_from, retained_payload};
 use super::*;
 
+/// A card matches when the issuer or the account name contains the lowercased query; an
+/// empty query matches every card.
+fn matches_query(e: &Entry, q: &str) -> bool {
+    q.is_empty()
+        || e.plain.name.to_lowercase().contains(q)
+        || e.plain.issuer.to_lowercase().contains(q)
+}
+
 fn hlc_tuple(h: &Hlc) -> totpvault_vault::v2::Hlc {
     (h.wall, h.ctr, h.dev.clone())
 }
@@ -589,14 +597,31 @@ impl State {
             .entries
             .iter()
             .filter(|e| e.state == EntryState::Active)
-            .filter(|e| {
-                q.is_empty()
-                    || e.plain.name.to_lowercase().contains(&q)
-                    || e.plain.issuer.to_lowercase().contains(&q)
-            })
+            .filter(|e| matches_query(e, &q))
             .collect();
         out.sort_by_key(|e| e.plain.name.to_lowercase());
         out
+    }
+
+    /// The query hid every card even though the vault holds active accounts. The list is
+    /// filtered, not empty, and the empty state must say that instead of asking for a secret
+    /// the user already has.
+    pub fn no_matches(&self) -> bool {
+        let q = self.search.text.trim().to_lowercase();
+        if q.is_empty() {
+            return false;
+        }
+        let mut active = false;
+        for e in &self.entries {
+            if e.state != EntryState::Active {
+                continue;
+            }
+            if matches_query(e, &q) {
+                return false;
+            }
+            active = true;
+        }
+        active
     }
 
     pub fn trashed(&self) -> Vec<&Entry> {

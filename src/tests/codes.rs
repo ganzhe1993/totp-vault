@@ -21,6 +21,49 @@ fn searching_filters_the_list() {
 }
 
 #[test]
+fn a_query_without_matches_says_the_search_found_nothing() {
+    // The locale is thread-local and the prefs file may hold another one, so pin English
+    // after the state is built and before the first frame draws the copy.
+    let state = State::with_fixtures();
+    crate::i18n::set_locale(0);
+    let mut r = rt(state);
+    tap(&mut r, "codes/search-input");
+    r.paste("zzzz");
+    settle(&mut r);
+    assert!(r.state.visible().is_empty());
+    assert!(r.state.no_matches(), "the vault is filtered, not empty");
+    assert!(
+        r.presented("codes/empty").is_some(),
+        "the empty state replaces the list"
+    );
+    let a11y = r.accessibility_json().to_string();
+    assert!(
+        a11y.contains("No matching accounts"),
+        "a filtered list must not reuse the empty-vault copy: {a11y}"
+    );
+    assert!(
+        !a11y.contains("No accounts yet"),
+        "a query that matches nothing must not claim the vault has no accounts: {a11y}"
+    );
+}
+
+#[test]
+fn an_empty_vault_keeps_the_add_a_secret_copy_while_a_query_is_typed() {
+    let state = State::with_fixtures();
+    crate::i18n::set_locale(0);
+    let mut r = rt(state);
+    r.state.entries.clear();
+    r.state.search = rune::TextEdit::new("zzzz");
+    settle(&mut r);
+    assert!(!r.state.no_matches());
+    let a11y = r.accessibility_json().to_string();
+    assert!(
+        a11y.contains("No accounts yet"),
+        "with nothing stored, adding a secret is still the answer: {a11y}"
+    );
+}
+
+#[test]
 fn the_search_clear_button_empties_the_query() {
     let mut r = rt(State::with_fixtures());
     tap(&mut r, "codes/search-input");
