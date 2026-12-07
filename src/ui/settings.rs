@@ -492,23 +492,37 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         if s.net_busy() {
             items.push(progress_card(s, t));
         }
-        items.push(ui::primary_tx(
-            t,
-            i18n::t("cloud.sync_now"),
-            "cloud/sync",
-            !s.net_busy(),
-            |s: &mut State, tx: &mut rune::Tx| {
-                s.request_sync(tx.clock());
-            },
-        ));
-        items.push(ui::secondary(
-            t,
-            i18n::t("cloud.remove"),
-            "cloud/remove",
-            |s: &mut State| {
-                s.confirm_remove_cred = true;
-            },
-        ));
+        items.push(
+            row()
+                .w_full()
+                .gap(10.0)
+                .child(
+                    ui::secondary(
+                        t,
+                        i18n::t("cloud.remove"),
+                        "cloud/remove",
+                        |s: &mut State| {
+                            s.confirm_remove_cred = true;
+                        },
+                    )
+                    .grow(1.0)
+                    .min_w(0.0),
+                )
+                .child(
+                    ui::primary_tx(
+                        t,
+                        i18n::t("cloud.sync_now"),
+                        "cloud/sync",
+                        !s.net_busy(),
+                        |s: &mut State, tx: &mut rune::Tx| {
+                            s.request_sync(tx.clock());
+                        },
+                    )
+                    .h(44.0)
+                    .grow(1.0)
+                    .min_w(0.0),
+                ),
+        );
         return ui::screen(
             s,
             "cloud",
@@ -684,13 +698,23 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
                 .w_full()
                 .wrap(),
         )
-        .child(ui::primary_tx(
-            t,
-            i18n::t("backup.same_export"),
-            "backup/same-export",
-            can_export,
-            |s: &mut State, tx: &mut rune::Tx| s.request_transfer(tx),
-        ));
+        .child(if can_export {
+            ui::secondary_tx(
+                t,
+                None,
+                i18n::t("backup.same_export"),
+                "backup/same-export",
+                |s: &mut State, tx: &mut rune::Tx| s.request_transfer(tx),
+            )
+        } else {
+            ui::primary_tx(
+                t,
+                i18n::t("backup.same_export"),
+                "backup/same-export",
+                false,
+                |s: &mut State, tx: &mut rune::Tx| s.request_transfer(tx),
+            )
+        });
     if s.transfer_qr.is_some() {
         same = same.child(transfer_card(s, t));
     }

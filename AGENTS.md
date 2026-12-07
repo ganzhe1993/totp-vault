@@ -343,7 +343,7 @@ down **in the same session** as one line in the log below, naming the file that 
 write into `~/.cargo/git/checkouts/`: it is a Cargo cache and a rev bump deletes it. If a skill or
 workflow doc for Rune exists, update it too.
 
-Checked against `../rune` @ `72f3097` (2026-12-07). The tree follows upstream `dev` and is
+Checked against `../rune` @ `a6a4541` (2026-12-07). The tree follows upstream `dev` and is
 fast-forwarded every five hours, so re-verify these facts against the current head — one outlives
 a single rev only if it still matches that tree.
 Rules that belong to one area live in that area's section — this log is for framework facts that
