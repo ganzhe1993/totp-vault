@@ -1,6 +1,14 @@
 use super::*;
 
 #[test]
+fn the_scan_button_beside_the_search_opens_the_camera_screen() {
+    let mut r = rt(State::with_fixtures());
+    tap(&mut r, "codes/scan");
+    assert_eq!(r.state.screen, Screen::Scan);
+    assert_eq!(r.state.scan.target, crate::model::ScanTarget::AddAccount);
+}
+
+#[test]
 fn searching_filters_the_list() {
     let mut r = rt(State::with_fixtures());
     assert!(r.find("codes/search-input").is_some());

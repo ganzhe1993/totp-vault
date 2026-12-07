@@ -29,8 +29,8 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
             .role("button")
             .label(i18n::t("codes.add"))
             .focusable(true)
-            .size(42.0, 42.0)
-            .radius(21.0)
+            .size(38.0, 38.0)
+            .radius(19.0)
             .center()
             .fill(t.brand)
             .hover(ui::lighten(t.brand, t.dark))
@@ -39,7 +39,7 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
                 s.add = crate::model::AddForm::default();
                 s.go(Screen::Add);
             })
-            .child(icons::plus(26.0, t.on_brand)),
+            .child(icons::plus(24.0, t.on_brand)),
     );
     content = content.child(nav_item(
         "nav/settings",

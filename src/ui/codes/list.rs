@@ -45,12 +45,37 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
         .h(s.top_bar_h() + metrics::PAD)
         .px(metrics::PAD)
         .pt(metrics::PAD)
+        .gap(10.0)
         .center_y()
         .child(
-            search
-                .build(k)
-                .key("codes/search-input")
-                .offset(0.0, s.top_content_y()),
+            // The field fills what the scan button leaves; without the wrapper its
+            // `width: 100%` would fight the sibling for the row's width.
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .child(
+                    search
+                        .build(k)
+                        .key("codes/search-input")
+                        .offset(0.0, s.top_content_y()),
+                ),
+        )
+        .child(
+            // Same camera screen the add page opens; a scanned code lands on the form.
+            row()
+                .key("codes/scan")
+                .role("button")
+                .label(i18n::t("codes.scan"))
+                .focusable(true)
+                .size(44.0, 44.0)
+                .radius(k.radius.md)
+                .center()
+                .fill(t.surface)
+                .border(1.0, t.line)
+                .hover(t.surface_2)
+                .press_scale(0.96)
+                .on_press(|s: &mut State| s.open_scan(ScanTarget::AddAccount))
+                .child(icons::qr(20.0, t.muted)),
         );
     let visible = s.visible();
     let mut items: Vec<El> = Vec::new();

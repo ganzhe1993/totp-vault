@@ -87,7 +87,11 @@ where
         .size(34.0, 34.0)
         .radius(17.0)
         .center()
-        .hover(t.surface_2)
+        // A rest fill keeps the arrow readable against the page in both themes; hover
+        // lifts it one step instead of introducing the background on approach.
+        .fill(t.surface_2)
+        .border(1.0, t.line)
+        .hover(lighten(t.surface_2, t.dark))
         .press(t.line_strong)
         .motion(motion::SNAPPY)
         .on_press(on)
