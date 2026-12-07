@@ -2597,6 +2597,27 @@ mod tests {
         );
     }
 
+    /// The two linked-vault actions share one row at the same height: removing credentials
+    /// stays on the left, syncing on the right.
+    #[test]
+    fn cloud_actions_share_one_row() {
+        let mut state = State::with_fixtures();
+        scene_cloud_on(&mut state);
+        let r = rt(state);
+        let (remove, _) = r
+            .presented("cloud/remove")
+            .expect("cloud/remove is drawn");
+        let (sync, _) = r.presented("cloud/sync").expect("cloud/sync is drawn");
+        assert_eq!(remove[1], sync[1], "both actions sit on the same line");
+        assert_eq!(remove[3], 44.0);
+        assert_eq!(sync[3], 44.0);
+        assert!(remove[0] < sync[0], "remove is the left action");
+        assert!(
+            remove[0] + remove[2] < sync[0],
+            "the two rows do not overlap"
+        );
+    }
+
     #[test]
     fn probe_stage_counts_databases() {
         let mut state = State::with_fixtures();

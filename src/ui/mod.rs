@@ -207,7 +207,8 @@ where
         .child(
             text(label)
                 .font(LABEL)
-                .color(if enabled { t.on_brand } else { t.faint }),
+                .color(if enabled { t.on_brand } else { t.faint })
+                .truncate(),
         );
     if enabled {
         base.fill(t.brand)
@@ -236,7 +237,8 @@ where
         .child(
             text(label)
                 .font(LABEL)
-                .color(if enabled { t.on_brand } else { t.faint }),
+                .color(if enabled { t.on_brand } else { t.faint })
+                .truncate(),
         );
     if enabled {
         base.fill(t.brand)
@@ -268,7 +270,7 @@ where
         .press(t.line)
         .motion(motion::SNAPPY)
         .on_press(on)
-        .child(text(label).font(LABEL).color(t.text))
+        .child(text(label).font(LABEL).color(t.text).truncate())
 }
 
 /// [`secondary`] for a handler that needs `Tx` (clipboard, file dialog, copy), with an
@@ -288,7 +290,7 @@ where
     if let Some(icon) = icon {
         content = content.child(icon);
     }
-    content = content.child(text(label.clone()).font(LABEL).color(t.text));
+    content = content.child(text(label.clone()).font(LABEL).color(t.text).truncate());
     row()
         .key(key)
         .role("button")
@@ -325,7 +327,7 @@ where
         .hover(t.danger.alpha(0.2))
         .motion(motion::SNAPPY)
         .on_press(on)
-        .child(text(label).font(LABEL).color(t.danger))
+        .child(text(label).font(LABEL).color(t.danger).truncate())
 }
 
 /// Like danger, but for a handler that needs Tx (a failed write shows its toast).
@@ -347,7 +349,7 @@ where
         .hover(t.danger.alpha(0.2))
         .motion(motion::SNAPPY)
         .on_press_tx(on)
-        .child(text(label).font(LABEL).color(t.danger))
+        .child(text(label).font(LABEL).color(t.danger).truncate())
 }
 
 pub fn nav_row<F>(
