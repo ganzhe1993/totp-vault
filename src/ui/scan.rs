@@ -8,7 +8,7 @@
 //! Desktop's full-screen capture entry also lives on the add-account page, not here: a phone
 //! has no second screen to read, so the option is hidden there.
 
-use rune::{col, el, row, text, El};
+use rune::{col, el, El};
 
 use crate::i18n;
 use crate::model::{ScanPhase, ScanTarget, State};
@@ -24,13 +24,11 @@ pub fn scan(s: &State, t: &AppTheme) -> El {
 
     let mut body_items: Vec<El> = vec![preview(s, t)];
 
-    // Either a status line or, on failure, the specific reason — never both, which
-    // would repeat the same sentence twice on screen. A running capture adds neither:
-    // the moving preview is the status.
+    // Only a failure gets a line. The preview is the progress: a caption for a starting or
+    // running capture, or for a read the screen is about to leave, only narrated what the
+    // moving frame already showed.
     if let ScanPhase::Error(key) = s.scan.phase {
         body_items.push(ui::notice(t, i18n::t(key)));
-    } else if let Some(line) = status(s, t) {
-        body_items.push(line);
     }
 
     ui::screen(
@@ -46,10 +44,9 @@ pub fn scan(s: &State, t: &AppTheme) -> El {
 /// Preview panel: the live pixels when capturing, otherwise a calm placeholder carrying an
 /// icon. The corner reticle is drawn on top so it frames whatever the camera shows.
 fn preview(s: &State, t: &AppTheme) -> El {
-    let live = matches!(
-        s.scan.phase,
-        ScanPhase::Starting | ScanPhase::Live | ScanPhase::Found
-    );
+    // `Starting` is not live yet: the handle has no frame, so the panel would be an empty
+    // rectangle. The placeholder icon says the camera is coming up until pixels arrive.
+    let live = matches!(s.scan.phase, ScanPhase::Live | ScanPhase::Found);
     let panel = el()
         .key("scan/preview")
         .role("img")
@@ -77,28 +74,4 @@ fn preview(s: &State, t: &AppTheme) -> El {
                 .child(crate::ui::icons::scan(64.0, t.faint)),
         )
     }
-}
-
-fn status(s: &State, t: &AppTheme) -> Option<El> {
-    let (label, color) = match s.scan.phase {
-        ScanPhase::Idle => (i18n::t("scan.idle"), t.muted),
-        ScanPhase::Starting => (i18n::t("scan.starting"), t.muted),
-        // A live preview needs no caption: the reticle and the moving frame already say
-        // what the camera is doing, and the sentence under it only repeated that.
-        ScanPhase::Live => return None,
-        ScanPhase::Found => (i18n::t("scan.found"), t.brand),
-        ScanPhase::Capturing => (i18n::t("scan.capturing"), t.brand),
-        ScanPhase::Retrying => (i18n::t("scan.screen_retry"), t.brand),
-        // The error text is rendered by the notice box below with its specific reason;
-        // showing it here too would duplicate the same sentence on screen.
-        ScanPhase::Error(_) => ("", t.warn),
-    };
-    Some(
-        row()
-            .key("scan/status")
-            .w_full()
-            .center()
-            .gap(8.0)
-            .child(text(label).font(ui::LABEL).color(color)),
-    )
 }
