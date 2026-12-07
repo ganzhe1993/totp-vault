@@ -1,5 +1,5 @@
-use super::*;
 use super::transport::meta_to_value;
+use super::*;
 
 /// Import failure with a stable UI key plus the original Cloudflare detail.
 /// The detail is shown in the UI and written to the diagnostic log; the token
@@ -49,7 +49,6 @@ pub fn import_credentials(
             key: "cloud.invalid_token",
             detail: "empty token".into(),
         });
-
     }
     progress.set(stage::ACCOUNT);
     let accounts =

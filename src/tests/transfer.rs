@@ -211,7 +211,10 @@ fn every_transfer_page_uses_the_same_square() {
     r.settle_all();
     let second = r.presented("backup/qr").expect("the second symbol").0;
     assert!(
-        first.iter().zip(second.iter()).all(|(a, b)| (a - b).abs() < 0.5),
+        first
+            .iter()
+            .zip(second.iter())
+            .all(|(a, b)| (a - b).abs() < 0.5),
         "page 2 must land where page 1 was: {first:?} vs {second:?}"
     );
 }

@@ -221,8 +221,7 @@ fn editing_the_vault_schedules_a_cloud_round() {
         database_name: "db".into(),
     });
     state.add.name = rune::TextEdit::new("new@example.com");
-    state.add.secret =
-        rune::TextEdit::new("2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q");
+    state.add.secret = rune::TextEdit::new("2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q");
     state.add_entry().unwrap();
     state.persist().unwrap();
     assert!(state.edit_sync, "an add asks for a round");
@@ -560,9 +559,7 @@ fn cloud_actions_share_one_row() {
     let mut state = State::with_fixtures();
     scene_cloud_on(&mut state);
     let r = rt(state);
-    let (remove, _) = r
-        .presented("cloud/remove")
-        .expect("cloud/remove is drawn");
+    let (remove, _) = r.presented("cloud/remove").expect("cloud/remove is drawn");
     let (sync, _) = r.presented("cloud/sync").expect("cloud/sync is drawn");
     assert_eq!(remove[1], sync[1], "both actions sit on the same line");
     assert_eq!(remove[3], 44.0);

@@ -184,7 +184,10 @@ mod tests {
     #[test]
     fn the_database_is_matched_by_name_alone() {
         let ours = db(DB_NAME);
-        assert_eq!(import::named_database(std::slice::from_ref(&ours)), Some(ours));
+        assert_eq!(
+            import::named_database(std::slice::from_ref(&ours)),
+            Some(ours)
+        );
         assert_eq!(import::named_database(&[]), None);
         assert_eq!(
             import::named_database(&[db("totp-vault"), db("totp-vault-9980")]),

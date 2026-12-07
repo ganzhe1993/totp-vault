@@ -1,5 +1,5 @@
-use super::*;
 use super::transport::D1Transport;
+use super::*;
 
 /// Classify a sync error string (already logged with its full detail) so the UI
 /// can show a short stable label while the detail stays available in the log.

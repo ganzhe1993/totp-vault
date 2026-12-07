@@ -384,7 +384,7 @@ do not, plus the evidence that they are true.
   says which one it owns.** `claims_drag_axis` only decides presses that begin on a
   descendant; a finger on the row itself becomes `Mode::Drag` past the touch slop and the list
   never pans. Use both: `touch_drag_axis(true)` for the row, `claims_drag_axis(true)` for the
-  children. (`runtime/input/touch.rs` `press_drags`, `src/ui/codes.rs`)
+  children. (`runtime/input/touch.rs` `press_drags`, `src/ui/codes/list.rs`)
 - **A scroll viewport's offset dies with its node.** `scroll.scrolls` is keyed by
   `NodeId` and pruned on unmount (`runtime/commit/prune.rs`), so a page reached by another
   screen (Settings → About/Trash/Cloud/Backup) comes back at the top. `on_scroll_offset` can

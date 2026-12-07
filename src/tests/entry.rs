@@ -172,15 +172,12 @@ fn an_added_account_is_keyed_by_its_secret() {
     state.add.name = rune::TextEdit::new("new@example.com");
     state.add.secret = rune::TextEdit::new("MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK");
     assert_eq!(state.add_entry(), Err("add.duplicate"));
-    state.add.secret =
-        rune::TextEdit::new("2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q");
+    state.add.secret = rune::TextEdit::new("2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q");
     assert_eq!(state.add_entry(), Ok(()));
     let added = state.entries.last().unwrap();
     assert_eq!(
         added.key,
-        totpvault_vault::v2::account_key(
-            "2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q"
-        )
+        totpvault_vault::v2::account_key("2YTY6NRJGDXKKMKUWAW6GC4SBY53YEGY4RTWSZ4DTEAP4OOERK6Q")
     );
 }
 

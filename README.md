@@ -17,7 +17,7 @@ cargo run -- --snap out.png --scene codes --settle --scale 2
 
 `./脚本工具/双端-启动.command` 同时打开 macOS 原生窗口和 iOS 模拟器（默认用已启动的那台，没有就启动第一个可用 iPhone），用来对照同一份改动在两端的效果；加 `--watch` 保存即重建并重开两端，`--build-only` 只出产物。重开窗口同样要过门禁。
 
-`rune dev` 可热补丁 `src/view.rs` 与 `src/ui/**/*.rs`（需先安装 rune CLI）。Rune 框架直接编译同级检出 `../rune`（见 `Cargo.toml`）：`rune`、`rune-kit` 与所有 `[patch.crates-io]` 都指向那棵树，没有 rev 可锁；用户目录里的 `files\scripts\refresh-rune.ps1` 每五小时 fast-forward 它的 `dev` 分支。
+`rune dev` 可热补丁 `src/view.rs`、`src/scenes.rs` 与 `src/ui/**/*.rs`（需先安装 rune CLI）。Rune 框架直接编译同级检出 `../rune`（见 `Cargo.toml`）：`rune`、`rune-kit` 与所有 `[patch.crates-io]` 都指向那棵树，没有 rev 可锁；用户目录里的 `files\scripts\refresh-rune.ps1` 每五小时 fast-forward 它的 `dev` 分支。
 
 ## 打包与图标
 

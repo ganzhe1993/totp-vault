@@ -177,12 +177,12 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
     unique_dir(tag)
 }
 
-mod scenes;
-mod transfer;
-mod layout;
 mod codes;
 mod entry;
 mod gate;
-mod sync;
+mod layout;
 mod scan;
+mod scenes;
+mod sync;
+mod transfer;
 mod trash;
