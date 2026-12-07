@@ -41,14 +41,14 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
                 |s: &mut State, tx: &mut rune::Tx| s.request_transfer(tx),
             )
         });
-    if s.transfer_qr.is_some() {
+    if s.transfer.qr.is_some() {
         same = same.child(transfer_card(s, t));
     }
     items.push(same);
-    if s.transfer_qr.is_some() && s.transfer_skipped > 0 {
+    if s.transfer.qr.is_some() && s.transfer.skipped > 0 {
         items.push(ui::notice(
             t,
-            i18n::plural!("backup.skipped", s.transfer_skipped),
+            i18n::plural!("backup.skipped", s.transfer.skipped),
         ));
     }
 
@@ -85,16 +85,16 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
                 |s: &mut State, tx: &mut rune::Tx| s.request_google_export(tx),
             )
         });
-    if s.google_export.qr.is_some() {
+    if s.transfer.google_export.qr.is_some() {
         google = google.child(google_card(s, t));
     }
     items.push(google);
-    if let Some(err) = s.google_export.error {
+    if let Some(err) = s.transfer.google_export.error {
         items.push(ui::notice(t, i18n::t(err)));
-    } else if s.google_export.qr.is_some() && s.google_export.skipped() > 0 {
+    } else if s.transfer.google_export.qr.is_some() && s.transfer.google_export.skipped() > 0 {
         items.push(ui::notice(
             t,
-            i18n::plural!("backup.skipped", s.google_export.skipped()),
+            i18n::plural!("backup.skipped", s.transfer.google_export.skipped()),
         ));
     }
 
@@ -114,11 +114,11 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
 /// other device captures each frame as a screenshot. Auto-rotation would make that
 /// capture a reflex test.
 fn transfer_card(s: &State, t: &AppTheme) -> El {
-    let Some(px) = &s.transfer_qr else {
+    let Some(px) = &s.transfer.qr else {
         return col();
     };
     let dx = s
-        .qr_drag
+        .transfer.qr_drag
         .filter(|d| d.key == "backup/qr")
         .map_or(0.0, |d| d.dx);
     let mut card = col().key("backup/transfer").w_full().gap(10.0).child(
@@ -143,13 +143,13 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
                     |s: &mut State, d: &mut Drag, _tx: &mut rune::Tx| match d.phase {
                         Phase::Down => {
                             d.data = 0.0;
-                            s.qr_drag = Some(QrDrag {
+                            s.transfer.qr_drag = Some(QrDrag {
                                 key: "backup/qr",
                                 dx: 0.0,
                             });
                         }
                         Phase::Move => {
-                            s.qr_drag = Some(QrDrag {
+                            s.transfer.qr_drag = Some(QrDrag {
                                 key: "backup/qr",
                                 dx: d.data + d.dx,
                             });
@@ -161,18 +161,18 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
                             } else if dx >= 40.0 {
                                 s.step_transfer_qr(-1);
                             }
-                            s.qr_drag = None;
+                            s.transfer.qr_drag = None;
                         }
                     },
                 ),
         ),
     );
-    if s.transfer_qr_frames.len() > 1 {
+    if s.transfer.qr_frames.len() > 1 {
         card = card.child(qr_nav_row(
             t,
             "backup",
-            s.transfer_qr_index,
-            s.transfer_qr_frames.len(),
+            s.transfer.qr_index,
+            s.transfer.qr_frames.len(),
             |s: &mut State| s.step_transfer_qr(-1),
             |s: &mut State| s.step_transfer_qr(1),
         ));
@@ -188,8 +188,8 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
     .child(
         text(format!(
             "{} · {}",
-            i18n::plural!("backup.exported", s.transfer_exported),
-            i18n::plural!("backup.qr_count", s.transfer_qr_frames.len()),
+            i18n::plural!("backup.exported", s.transfer.exported),
+            i18n::plural!("backup.qr_count", s.transfer.qr_frames.len()),
         ))
         .key("backup/qr-stats")
         .font(CAPTION)
@@ -199,11 +199,11 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
 
 /// Google Authenticator-compatible branch. Same plaintext warning, different format.
 fn google_card(s: &State, t: &AppTheme) -> El {
-    let Some(px) = &s.google_export.qr else {
+    let Some(px) = &s.transfer.google_export.qr else {
         return col();
     };
     let dx = s
-        .qr_drag
+        .transfer.qr_drag
         .filter(|d| d.key == "backup/google-qr")
         .map_or(0.0, |d| d.dx);
     let mut card = col().key("backup/google").w_full().gap(10.0).child(
@@ -224,13 +224,13 @@ fn google_card(s: &State, t: &AppTheme) -> El {
                     |s: &mut State, d: &mut Drag, _tx: &mut rune::Tx| match d.phase {
                         Phase::Down => {
                             d.data = 0.0;
-                            s.qr_drag = Some(QrDrag {
+                            s.transfer.qr_drag = Some(QrDrag {
                                 key: "backup/google-qr",
                                 dx: 0.0,
                             });
                         }
                         Phase::Move => {
-                            s.qr_drag = Some(QrDrag {
+                            s.transfer.qr_drag = Some(QrDrag {
                                 key: "backup/google-qr",
                                 dx: d.data + d.dx,
                             });
@@ -242,18 +242,18 @@ fn google_card(s: &State, t: &AppTheme) -> El {
                             } else if dx >= 40.0 {
                                 s.step_google_export_qr(-1);
                             }
-                            s.qr_drag = None;
+                            s.transfer.qr_drag = None;
                         }
                     },
                 ),
         ),
     );
-    if s.google_export.batches.len() > 1 {
+    if s.transfer.google_export.batches.len() > 1 {
         card = card.child(qr_nav_row(
             t,
             "backup/google",
-            s.google_export.index,
-            s.google_export.batches.len(),
+            s.transfer.google_export.index,
+            s.transfer.google_export.batches.len(),
             |s: &mut State| s.step_google_export_qr(-1),
             |s: &mut State| s.step_google_export_qr(1),
         ));
@@ -269,8 +269,8 @@ fn google_card(s: &State, t: &AppTheme) -> El {
     .child(
         text(format!(
             "{} · {}",
-            i18n::plural!("backup.exported", s.google_export.exported),
-            i18n::plural!("backup.qr_count", s.google_export.batches.len()),
+            i18n::plural!("backup.exported", s.transfer.google_export.exported),
+            i18n::plural!("backup.qr_count", s.transfer.google_export.batches.len()),
         ))
         .key("backup/google-stats")
         .font(CAPTION)

@@ -5,13 +5,13 @@ fn google_transfer_previews_before_it_writes_anything() {
     let (mut state, _dir) = fresh_gated_state("google-preview");
     let before = state.entries.len();
     state.read_google_transfer(GOOGLE_SAMPLE_URI);
-    assert_eq!(state.google_import.accounts.len(), 1);
+    assert_eq!(state.transfer.google_import.accounts.len(), 1);
     assert_eq!(
         state.entries.len(),
         before,
         "a scan must not add accounts by itself"
     );
-    assert!(state.google_import.error.is_none());
+    assert!(state.transfer.google_import.error.is_none());
 }
 
 #[test]
@@ -19,8 +19,8 @@ fn google_transfer_rejects_bad_images_and_keeps_the_vault_intact() {
     let (mut state, _dir) = fresh_gated_state("google-bad");
     let before = state.entries.len();
     state.read_google_transfer("otpauth://totp/x?secret=JBSWY3DPEB3W64TMMQ");
-    assert_eq!(state.google_import.error, Some("google.invalid"));
-    assert!(state.google_import.accounts.is_empty());
+    assert_eq!(state.transfer.google_import.error, Some("google.invalid"));
+    assert!(state.transfer.google_import.accounts.is_empty());
     assert_eq!(state.entries.len(), before);
 }
 
@@ -61,9 +61,9 @@ fn google_transfer_imports_accounts_and_overwrites_a_second_scan() {
 fn google_transfer_locks_discard_pending_seeds() {
     let (mut state, _dir) = fresh_gated_state("google-lock");
     state.read_google_transfer(GOOGLE_SAMPLE_URI);
-    assert!(!state.google_import.accounts.is_empty());
+    assert!(!state.transfer.google_import.accounts.is_empty());
     state.lock();
-    assert!(state.google_import.accounts.is_empty());
+    assert!(state.transfer.google_import.accounts.is_empty());
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn camera_hit_fills_the_add_form_and_fails_closed_on_garbage() {
     google.open_scan(crate::model::ScanTarget::AddAccount);
     google.apply_scan_text(GOOGLE_SAMPLE_URI);
     assert_eq!(google.screen, Screen::ImportGoogle);
-    assert!(!google.google_import.accounts.is_empty());
+    assert!(!google.transfer.google_import.accounts.is_empty());
 
     // A different, non-matching code must not leak into the form.
     let mut bad = State::with_fixtures();
@@ -158,14 +158,14 @@ fn add_page_distinguishes_app_transfer_google_and_single_codes() {
     app.open_scan(crate::model::ScanTarget::AddAccount);
     app.apply_scan_text(&transfer_uri);
     assert_eq!(app.screen, Screen::ImportTransfer);
-    assert_eq!(app.transfer_import.accounts, records);
-    assert_eq!(app.transfer_import.error, None);
+    assert_eq!(app.transfer.import.accounts, records);
+    assert_eq!(app.transfer.import.error, None);
 
     let mut google = State::with_fixtures();
     google.open_scan(crate::model::ScanTarget::AddAccount);
     google.apply_scan_text(GOOGLE_SAMPLE_URI);
     assert_eq!(google.screen, Screen::ImportGoogle);
-    assert!(!google.google_import.accounts.is_empty());
+    assert!(!google.transfer.google_import.accounts.is_empty());
 
     let mut single = State::with_fixtures();
     single.open_scan(crate::model::ScanTarget::AddAccount);
@@ -191,13 +191,13 @@ fn transfer_and_google_targets_do_not_cross_import() {
     app.open_scan(crate::model::ScanTarget::VaultTransfer);
     app.apply_scan_text(GOOGLE_SAMPLE_URI);
     assert_eq!(app.screen, Screen::ImportTransfer);
-    assert_eq!(app.transfer_import.error, Some("transfer.invalid"));
+    assert_eq!(app.transfer.import.error, Some("transfer.invalid"));
 
     let mut google = State::with_fixtures();
     google.open_scan(crate::model::ScanTarget::GoogleTransfer);
     google.apply_scan_text(&transfer_uri);
     assert_eq!(google.screen, Screen::ImportGoogle);
-    assert_eq!(google.google_import.error, Some("google.invalid"));
+    assert_eq!(google.transfer.google_import.error, Some("google.invalid"));
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn camera_hit_routes_google_targets_to_their_preview() {
         Screen::ImportGoogle,
         "Google code goes to its preview"
     );
-    assert!(!a.google_import.accounts.is_empty());
+    assert!(!a.transfer.google_import.accounts.is_empty());
 
     // The Google target accepts migration payloads only; a single account URI fails
     // closed instead of being imported through the wrong path.
@@ -218,8 +218,8 @@ fn camera_hit_routes_google_targets_to_their_preview() {
     b.open_scan(crate::model::ScanTarget::GoogleTransfer);
     b.apply_scan_text("otpauth://totp/x?secret=JBSWY3DPEB3W64TMMQ");
     assert_eq!(b.screen, Screen::ImportGoogle);
-    assert_eq!(b.google_import.error, Some("google.invalid"));
-    assert!(b.google_import.accounts.is_empty());
+    assert_eq!(b.transfer.google_import.error, Some("google.invalid"));
+    assert!(b.transfer.google_import.accounts.is_empty());
 }
 
 /// Desktop only: one press starts the automatic capture. Headless runs must never reach
@@ -305,7 +305,7 @@ fn a_screen_hit_opens_the_google_preview_for_a_migration_code() {
     r.update(|s, tx| s.finish_screen_scan(Ok(GOOGLE_SAMPLE_URI.into()), tx));
     r.frame(0.0);
     assert_eq!(r.state.screen, Screen::ImportGoogle);
-    assert!(!r.state.google_import.accounts.is_empty());
+    assert!(!r.state.transfer.google_import.accounts.is_empty());
 }
 
 /// A failed screen capture explains itself on the add form and stays there.

@@ -109,10 +109,10 @@ fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         Key::Left | Key::Right
             if s.screen == Screen::Backup
-                && (s.transfer_qr_frames.len() > 1 || s.google_export.batches.len() > 1) =>
+                && (s.transfer.qr_frames.len() > 1 || s.transfer.google_export.batches.len() > 1) =>
         {
             let dir = if matches!(ev.key, Key::Left) { -1 } else { 1 };
-            if s.transfer_qr_frames.len() > 1 {
+            if s.transfer.qr_frames.len() > 1 {
                 s.step_transfer_qr(dir);
             } else {
                 s.step_google_export_qr(dir);

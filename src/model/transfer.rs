@@ -27,8 +27,8 @@ impl State {
             .collect();
         match totpvault_vault::transfer::build(&records) {
             Ok(export) => {
-                self.transfer_exported = export.exported;
-                self.transfer_skipped = export.skipped_invalid;
+                self.transfer.exported = export.exported;
+                self.transfer.skipped = export.skipped_invalid;
                 self.set_transfer_frames(export.batches);
                 true
             }
@@ -50,26 +50,26 @@ impl State {
 
     /// Forget a generated same-app transfer and its pixels; also used on lock/leave.
     pub fn reset_transfer_export(&mut self) {
-        if self.qr_drag.is_some_and(|d| d.key == "backup/qr") {
-            self.qr_drag = None;
+        if self.transfer.qr_drag.is_some_and(|d| d.key == "backup/qr") {
+            self.transfer.qr_drag = None;
         }
-        self.transfer_qr_frames.clear();
-        self.transfer_qr_index = 0;
-        self.transfer_qr = None;
-        self.transfer_exported = 0;
-        self.transfer_skipped = 0;
+        self.transfer.qr_frames.clear();
+        self.transfer.qr_index = 0;
+        self.transfer.qr = None;
+        self.transfer.exported = 0;
+        self.transfer.skipped = 0;
     }
 
     /// Cache a batch set and show the first symbol.
     pub fn set_transfer_frames(&mut self, frames: Vec<String>) {
-        self.transfer_qr_frames = frames;
-        self.transfer_qr_index = 0;
+        self.transfer.qr_frames = frames;
+        self.transfer.qr_index = 0;
         self.refresh_transfer_qr();
     }
 
     pub(crate) fn refresh_transfer_qr(&mut self) {
-        self.transfer_qr = None;
-        let Some(frame) = self.transfer_qr_frames.get(self.transfer_qr_index) else {
+        self.transfer.qr = None;
+        let Some(frame) = self.transfer.qr_frames.get(self.transfer.qr_index) else {
             return;
         };
         // Whole-module pixels, so the nearest filter in the view keeps the symbol crisp
@@ -80,7 +80,7 @@ impl State {
                 continue;
             };
             if w as f32 <= 330.0 || module_px == 2 {
-                self.transfer_qr = Some(rune::Pixels::from_rgba(w, h, rgba));
+                self.transfer.qr = Some(rune::Pixels::from_rgba(w, h, rgba));
                 return;
             }
         }
@@ -88,16 +88,16 @@ impl State {
 
     /// Frame-by-frame paging. A transfer is scanned manually, so nothing advances on a timer.
     pub fn step_transfer_qr(&mut self, dir: i32) {
-        if self.transfer_qr_frames.is_empty() {
+        if self.transfer.qr_frames.is_empty() {
             return;
         }
-        let n = self.transfer_qr_frames.len() as i32;
-        self.transfer_qr_index = (self.transfer_qr_index as i32 + dir).rem_euclid(n) as usize;
+        let n = self.transfer.qr_frames.len() as i32;
+        self.transfer.qr_index = (self.transfer.qr_index as i32 + dir).rem_euclid(n) as usize;
         self.refresh_transfer_qr();
     }
 
     pub fn reset_google_import(&mut self) {
-        self.google_import = GoogleImport::default();
+        self.transfer.google_import = GoogleImport::default();
     }
 
     /// Parse the text from a screenshot of Google's transfer QR. The result is only a
@@ -105,7 +105,7 @@ impl State {
     pub fn read_google_transfer(&mut self, text: &str) {
         match totpvault_totp::parse_migration_uri(text) {
             Ok(parsed) => {
-                self.google_import = GoogleImport {
+                self.transfer.google_import = GoogleImport {
                     accounts: parsed.accounts,
                     skipped_hotp: parsed.skipped_hotp,
                     skipped_unsupported: parsed.skipped_unsupported,
@@ -119,7 +119,7 @@ impl State {
             Err(_) => {
                 crate::diag::warn("google/parse", "unreadable transfer code");
                 self.reset_google_import();
-                self.google_import.error = Some("google.invalid");
+                self.transfer.google_import.error = Some("google.invalid");
             }
         }
     }
@@ -129,7 +129,7 @@ impl State {
     /// overwritten by the imported data instead of being added twice. Returns how
     /// many accounts the import handled.
     pub fn import_google_accounts(&mut self) -> usize {
-        let parsed = std::mem::take(&mut self.google_import);
+        let parsed = std::mem::take(&mut self.transfer.google_import);
         if parsed.accounts.is_empty() {
             return 0;
         }
@@ -165,7 +165,7 @@ impl State {
     }
 
     pub fn reset_transfer_import(&mut self) {
-        self.transfer_import = TransferImport::default();
+        self.transfer.import = TransferImport::default();
     }
 
     /// Parse one plaintext `totpvault-transfer://` QR. The payload already carries
@@ -184,7 +184,7 @@ impl State {
                     }
                     accounts.push(account);
                 }
-                self.transfer_import = TransferImport {
+                self.transfer.import = TransferImport {
                     accounts,
                     batch_index: batch.batch,
                     batch_size: batch.total,
@@ -195,7 +195,7 @@ impl State {
             Err(_) => {
                 crate::diag::warn("transfer/parse", "unreadable app transfer code");
                 self.reset_transfer_import();
-                self.transfer_import.error = Some("transfer.invalid");
+                self.transfer.import.error = Some("transfer.invalid");
             }
         }
     }
@@ -203,7 +203,7 @@ impl State {
     /// Copy the previewed records into the live vault. The secret is the identity, so an
     /// existing account is replaced in place by the full record carried in the code.
     pub fn import_transfer_accounts(&mut self) -> usize {
-        let parsed = std::mem::take(&mut self.transfer_import);
+        let parsed = std::mem::take(&mut self.transfer.import);
         if parsed.accounts.is_empty() {
             return 0;
         }
@@ -238,10 +238,10 @@ impl State {
     }
 
     pub fn reset_google_export(&mut self) {
-        if self.qr_drag.is_some_and(|d| d.key == "backup/google-qr") {
-            self.qr_drag = None;
+        if self.transfer.qr_drag.is_some_and(|d| d.key == "backup/google-qr") {
+            self.transfer.qr_drag = None;
         }
-        self.google_export = GoogleExport::default();
+        self.transfer.google_export = GoogleExport::default();
     }
 
     /// Build Google-compatible transfer codes from the live (non-trashed) accounts and
@@ -257,7 +257,7 @@ impl State {
         let batch_id = (now_ms() & 0x7fff_ffff) as i32;
         match totpvault_totp::build_migration_export(&accounts, batch_id) {
             Ok(export) => {
-                let g = &mut self.google_export;
+                let g = &mut self.transfer.google_export;
                 g.exported = export.exported;
                 g.skipped_period = export.skipped_period;
                 g.skipped_invalid = export.skipped_invalid;
@@ -265,7 +265,7 @@ impl State {
             }
             Err(_) => {
                 crate::diag::warn("google/export", "no exportable accounts");
-                self.google_export.error = Some("backup.google_empty");
+                self.transfer.google_export.error = Some("backup.google_empty");
                 return false;
             }
         }
@@ -283,11 +283,11 @@ impl State {
     }
 
     pub(crate) fn refresh_google_export_qr(&mut self) {
-        self.google_export.qr = None;
+        self.transfer.google_export.qr = None;
         let Some(uri) = self
-            .google_export
+            .transfer.google_export
             .batches
-            .get(self.google_export.index)
+            .get(self.transfer.google_export.index)
             .map(|b| b.uri.clone())
         else {
             return;
@@ -300,18 +300,18 @@ impl State {
                 continue;
             };
             if w as f32 <= 330.0 || module_px == 2 {
-                self.google_export.qr = Some(rune::Pixels::from_rgba(w, h, rgba));
+                self.transfer.google_export.qr = Some(rune::Pixels::from_rgba(w, h, rgba));
                 return;
             }
         }
     }
 
     pub fn step_google_export_qr(&mut self, dir: i32) {
-        if self.google_export.batches.is_empty() {
+        if self.transfer.google_export.batches.is_empty() {
             return;
         }
-        let n = self.google_export.batches.len() as i32;
-        self.google_export.index = (self.google_export.index as i32 + dir).rem_euclid(n) as usize;
+        let n = self.transfer.google_export.batches.len() as i32;
+        self.transfer.google_export.index = (self.transfer.google_export.index as i32 + dir).rem_euclid(n) as usize;
         self.refresh_google_export_qr();
     }
 }

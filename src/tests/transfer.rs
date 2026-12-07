@@ -14,7 +14,7 @@ fn same_app_transfer_is_plaintext_and_carries_every_field() {
 
     tap(&mut r, "backup/same-export");
 
-    assert!(!r.state.transfer_qr_frames.is_empty(), "frames built");
+    assert!(!r.state.transfer.qr_frames.is_empty(), "frames built");
     assert!(r.find("backup/qr").is_some(), "QR presented");
     assert!(
         r.find("backup/recovery-key").is_none(),
@@ -22,7 +22,7 @@ fn same_app_transfer_is_plaintext_and_carries_every_field() {
     );
     assert!(r.find("backup/transfer").is_some());
 
-    let frame = r.state.transfer_qr_frames[0].clone();
+    let frame = r.state.transfer.qr_frames[0].clone();
     let batch = totpvault_vault::transfer::parse_uri(&frame).unwrap();
     let expected: Vec<_> = r
         .state
@@ -41,21 +41,21 @@ fn transfer_frames_page_with_pointer_and_keyboard() {
     let mut r = rt(state);
     assert!(r.find("backup/qr").is_some());
     assert!(
-        r.state.transfer_qr_frames.len() > 1,
+        r.state.transfer.qr_frames.len() > 1,
         "long labels split the slideshow"
     );
 
     tap(&mut r, "backup/qr-next");
-    assert_eq!(r.state.transfer_qr_index, 1);
+    assert_eq!(r.state.transfer.qr_index, 1);
     tap(&mut r, "backup/qr-prev");
-    assert_eq!(r.state.transfer_qr_index, 0);
+    assert_eq!(r.state.transfer.qr_index, 0);
     r.key(KeyEvent {
         key: Key::Right,
         mods: Default::default(),
     });
     r.frame(1.0 / 60.0);
     settle(&mut r);
-    assert_eq!(r.state.transfer_qr_index, 1);
+    assert_eq!(r.state.transfer.qr_index, 1);
 }
 
 /// A sideways drag on the symbol turns it exactly as the ‹ › buttons do, and a short
@@ -65,22 +65,22 @@ fn dragging_the_transfer_symbol_pages_the_frames() {
     let mut state = State::with_fixtures();
     scene_backup_qr_multi(&mut state);
     let mut r = rt(state);
-    assert!(r.state.transfer_qr_frames.len() > 1);
+    assert!(r.state.transfer.qr_frames.len() > 1);
 
     drag_symbol(&mut r, "backup/qr", -90.0);
-    assert_eq!(r.state.transfer_qr_index, 1, "leftward drag turns forward");
+    assert_eq!(r.state.transfer.qr_index, 1, "leftward drag turns forward");
     assert!(
-        r.state.qr_drag.is_none(),
+        r.state.transfer.qr_drag.is_none(),
         "the release recentres the symbol"
     );
 
     drag_symbol(&mut r, "backup/qr", 90.0);
-    assert_eq!(r.state.transfer_qr_index, 0, "rightward drag turns back");
-    assert!(r.state.qr_drag.is_none());
+    assert_eq!(r.state.transfer.qr_index, 0, "rightward drag turns back");
+    assert!(r.state.transfer.qr_drag.is_none());
 
     drag_symbol(&mut r, "backup/qr", -20.0);
     assert_eq!(
-        r.state.transfer_qr_index, 0,
+        r.state.transfer.qr_index, 0,
         "a short drag springs back without paging"
     );
 }
@@ -110,10 +110,10 @@ fn a_vertical_touch_on_the_transfer_symbol_does_not_page_it() {
     settle(&mut r);
 
     assert_eq!(
-        r.state.transfer_qr_index, 0,
+        r.state.transfer.qr_index, 0,
         "a vertical drag pages nothing"
     );
-    assert!(r.state.qr_drag.is_none());
+    assert!(r.state.transfer.qr_drag.is_none());
 }
 
 /// Nothing about the same-app code is encrypted: parsing it requires no secret.
@@ -123,7 +123,7 @@ fn a_same_app_transfer_needs_no_key() {
     state.screen = Screen::Backup;
     let mut r = rt(state);
     tap(&mut r, "backup/same-export");
-    let frame = r.state.transfer_qr_frames[0].clone();
+    let frame = r.state.transfer.qr_frames[0].clone();
     let batch = totpvault_vault::transfer::parse_uri(&frame).unwrap();
     assert_eq!(batch.accounts.len(), r.state.entries.len());
     assert!(r.find("backup/key-required").is_none());
@@ -137,7 +137,7 @@ fn google_branch_builds_a_plaintext_migration_code() {
     let mut r = rt(state);
     tap(&mut r, "backup/google-export");
     assert!(
-        r.state.google_export.qr.is_some(),
+        r.state.transfer.google_export.qr.is_some(),
         "a Google code is presented"
     );
     assert!(r.find("backup/google").is_some());
@@ -145,7 +145,7 @@ fn google_branch_builds_a_plaintext_migration_code() {
         r.find("backup/qr").is_none(),
         "the other branch is not shown"
     );
-    let uri = &r.state.google_export.batches[0].uri;
+    let uri = &r.state.transfer.google_export.batches[0].uri;
     let parsed = totpvault_totp::parse_migration_uri(uri).unwrap();
     assert_eq!(parsed.accounts.len(), 3);
 }
@@ -175,7 +175,7 @@ fn generating_one_transfer_code_closes_the_other() {
         "the app symbol is closed by the Google code"
     );
     assert!(
-        r.state.transfer_qr_frames.is_empty(),
+        r.state.transfer.qr_frames.is_empty(),
         "the app payload is dropped, not just hidden"
     );
 
@@ -183,7 +183,7 @@ fn generating_one_transfer_code_closes_the_other() {
     settle(&mut r);
     assert!(r.find("backup/qr").is_some());
     assert!(
-        r.state.google_export.batches.is_empty(),
+        r.state.transfer.google_export.batches.is_empty(),
         "the Google payload is dropped, not just hidden"
     );
 }
@@ -229,7 +229,7 @@ fn transfer_import_preserves_period() {
 
     state.entries.clear();
     state.read_transfer(&uri);
-    assert_eq!(state.transfer_import.accounts, records);
+    assert_eq!(state.transfer.import.accounts, records);
     assert_eq!(state.import_transfer_accounts(), records.len());
     let imported = state
         .entries
@@ -251,8 +251,8 @@ fn transfer_import_drops_duplicates_in_one_batch() {
         .clone();
     state.entries.clear();
     state.read_transfer(&uri);
-    assert_eq!(state.transfer_import.accounts.len(), 1);
-    assert_eq!(state.transfer_import.skipped_duplicate, 1);
+    assert_eq!(state.transfer.import.accounts.len(), 1);
+    assert_eq!(state.transfer.import.skipped_duplicate, 1);
 }
 
 /// The secret field takes a Base32 key or a pasted otpauth URI: a URI unpacks into the
@@ -296,7 +296,7 @@ fn transfer_excludes_trash_and_purged_records() {
     state.persist().unwrap();
 
     assert!(state.build_transfer_export());
-    let frames = state.transfer_qr_frames.clone();
+    let frames = state.transfer.qr_frames.clone();
     assert_eq!(frames.len(), 1);
     let batch = totpvault_vault::transfer::parse_uri(&frames[0]).unwrap();
     assert_eq!(

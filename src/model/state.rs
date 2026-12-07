@@ -30,6 +30,25 @@ pub struct Gate {
     pub parent: Option<isize>,
 }
 
+#[derive(Default)]
+pub struct Transfer {
+    /// Plaintext `totpvault-transfer://` QR strings: one symbol per batch, no key.
+    pub qr_frames: Vec<String>,
+    pub qr_index: usize,
+    pub qr: Option<rune::Pixels>,
+    /// Counts for the generated same-app transfer, shown under the symbol.
+    pub exported: usize,
+    pub skipped: usize,
+    /// Parsed app transfer QR awaiting confirmation.
+    pub import: TransferImport,
+    /// Parsed Google Authenticator migration QR awaiting confirmation.
+    pub google_import: GoogleImport,
+    /// Outbound Google-compatible transfer codes and their rendered QR symbols.
+    pub google_export: GoogleExport,
+    /// The QR symbol being dragged sideways, if any. One pointer, so at most one.
+    pub qr_drag: Option<QrDrag>,
+}
+
 pub struct State {
     pub screen: Screen,
     pub return_to: Screen,
@@ -113,21 +132,7 @@ pub struct State {
     /// Decoding an image picked or pasted on the add form off the UI thread: `Ok` is the QR
     /// payload, `Err` an i18n key shown in the form's notice. Taken in `poll`.
     pub add_image_latest: rune::Latest<Result<String, &'static str>>,
-    /// Plaintext `totpvault-transfer://` QR strings: one symbol per batch, no key.
-    pub transfer_qr_frames: Vec<String>,
-    pub transfer_qr_index: usize,
-    pub transfer_qr: Option<rune::Pixels>,
-    /// Counts for the generated same-app transfer, shown under the symbol.
-    pub transfer_exported: usize,
-    pub transfer_skipped: usize,
-    /// Parsed app transfer QR awaiting confirmation.
-    pub transfer_import: TransferImport,
-    /// Parsed Google Authenticator migration QR awaiting confirmation.
-    pub google_import: GoogleImport,
-    /// Outbound Google-compatible transfer codes and their rendered QR symbols.
-    pub google_export: GoogleExport,
-    /// The QR symbol being dragged sideways, if any. One pointer, so at most one.
-    pub qr_drag: Option<QrDrag>,
+    pub transfer: Transfer,
     /// One live camera QR scan at a time; target decides how a hit is interpreted.
     pub scan: ScanSession,
     /// Real capture is enabled only by the live app's `on_ready`. Headless scenes and
@@ -281,15 +286,7 @@ impl State {
             import_latest: rune::Latest::default(),
             sync_latest: rune::Latest::default(),
             add_image_latest: rune::Latest::default(),
-            transfer_qr_frames: Vec::new(),
-            transfer_qr_index: 0,
-            transfer_qr: None,
-            transfer_exported: 0,
-            transfer_skipped: 0,
-            transfer_import: TransferImport::default(),
-            google_import: GoogleImport::default(),
-            google_export: GoogleExport::default(),
-            qr_drag: None,
+            transfer: Transfer::default(),
             scan: ScanSession::default(),
             camera_allowed: false,
             screen_allowed: false,
@@ -362,7 +359,7 @@ impl State {
         self.screen = screen;
         self.menu_key = None;
         self.swipe = None;
-        self.qr_drag = None;
+        self.transfer.qr_drag = None;
         self.lang_open = false;
         self.lock_open = false;
     }
@@ -417,7 +414,7 @@ impl State {
         };
         self.menu_key = None;
         self.swipe = None;
-        self.qr_drag = None;
+        self.transfer.qr_drag = None;
         self.confirm_purge = None;
         self.confirm_remove_cred = false;
         self.confirm_cloud_empty = false;

@@ -4,7 +4,7 @@ use super::*;
 /// preview; nothing is written until the user confirms. Desktop has no camera, so the
 /// screenshot arrives through the clipboard just like the TQ1 restore frames do.
 pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
-    let g = &s.google_import;
+    let g = &s.transfer.google_import;
     let mut items: Vec<El> = vec![
         col()
             .w_full()
@@ -84,12 +84,12 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
         |s: &mut State, tx: &mut rune::Tx| {
             let n = s.import_google_accounts();
             if n == 0 {
-                s.google_import.error = Some("google.invalid");
+                s.transfer.google_import.error = Some("google.invalid");
                 return;
             }
             if let Err(e) = s.persist() {
                 crate::diag::error("google/import", &e);
-                s.google_import.error = Some("google.failed");
+                s.transfer.google_import.error = Some("google.failed");
                 return;
             }
             s.show_toast(i18n::plural!("google.done", n), tx.clock());
@@ -109,7 +109,7 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
 /// Import accounts from this app's plaintext transfer QR. The payload carries complete
 /// records, so the preview can show exactly what will be written — no key, no guessing.
 pub fn import_transfer(s: &State, t: &AppTheme) -> El {
-    let tr = &s.transfer_import;
+    let tr = &s.transfer.import;
     let mut items: Vec<El> = vec![
         col()
             .w_full()
@@ -189,12 +189,12 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
         |s: &mut State, tx: &mut rune::Tx| {
             let n = s.import_transfer_accounts();
             if n == 0 {
-                s.transfer_import.error = Some("transfer.invalid");
+                s.transfer.import.error = Some("transfer.invalid");
                 return;
             }
             if let Err(e) = s.persist() {
                 crate::diag::error("transfer/import", &e);
-                s.transfer_import.error = Some("transfer.failed");
+                s.transfer.import.error = Some("transfer.failed");
                 return;
             }
             s.show_toast(i18n::plural!("transfer.done", n), tx.clock());

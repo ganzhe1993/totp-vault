@@ -19,7 +19,7 @@ mod transfer;
 mod types;
 mod vault;
 
-pub use state::{Gate, State};
+pub use state::State;
 pub use types::*;
 
 pub const PHONE_W: f32 = 390.0;

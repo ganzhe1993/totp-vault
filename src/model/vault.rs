@@ -332,7 +332,7 @@ impl State {
         self.search = TextEdit::new("");
         self.menu_key = None;
         self.swipe = None;
-        self.qr_drag = None;
+        self.transfer.qr_drag = None;
         self.toast = None;
         self.lock_open = false;
         self.confirm_clear_data = false;
