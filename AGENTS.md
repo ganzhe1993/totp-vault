@@ -212,6 +212,10 @@ right.
 - `prefs.json` saves the locale as its BCP-47 tag, not an index. System detection lives in
   `i18n::detect` (no separate crate).
 - The locale is thread-local, not process-wide, so parallel tests may switch it without a guard.
+  Building the state re-applies it: `State::new_at` calls `i18n::set_locale(prefs.locale)`,
+  which is whatever the loaded `prefs.json` holds (system-detected unless picked by hand), so
+  a test that asserts copy must pin the locale after the state is built and before the first
+  frame — setting it first does nothing.
 
 ## rune-kit
 
