@@ -50,15 +50,12 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
         .child(
             // The field fills what the scan button leaves; without the wrapper its
             // `width: 100%` would fight the sibling for the row's width.
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .child(
-                    search
-                        .build(k)
-                        .key("codes/search-input")
-                        .offset(0.0, s.top_content_y()),
-                ),
+            col().grow(1.0).min_w(0.0).child(
+                search
+                    .build(k)
+                    .key("codes/search-input")
+                    .offset(0.0, s.top_content_y()),
+            ),
         )
         .child(
             // Same camera screen the add page opens; a scanned code lands on the form.
