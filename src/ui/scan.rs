@@ -73,7 +73,7 @@ fn preview(s: &State, t: &AppTheme) -> El {
                 .w_full()
                 .h_full()
                 .center()
-                .child(crate::ui::icons::qr(64.0, t.faint)),
+                .child(crate::ui::icons::scan(64.0, t.faint)),
         )
     }
 }

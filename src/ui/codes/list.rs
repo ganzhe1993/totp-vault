@@ -72,7 +72,7 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
                 .hover(t.surface_2)
                 .press_scale(0.96)
                 .on_press(|s: &mut State| s.open_scan(ScanTarget::AddAccount))
-                .child(icons::qr(20.0, t.muted)),
+                .child(icons::scan(20.0, t.muted)),
         );
     let visible = s.visible();
     let mut items: Vec<El> = Vec::new();

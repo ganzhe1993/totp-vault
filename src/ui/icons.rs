@@ -244,6 +244,37 @@ pub fn qr(size: f32, c: Color) -> El {
     )
 }
 
+/// Four viewfinder corners with a beam across the middle — "point a camera at a code".
+/// Distinct from [`qr`], which reads as "here is my code to show you".
+pub fn scan(size: f32, c: Color) -> El {
+    let corner = |points: [[f32; 2]; 3]| {
+        stroke(
+            points
+                .iter()
+                .map(|[x, y]| [size * x, size * y])
+                .collect(),
+            size,
+            1.6,
+            c,
+        )
+    };
+    stack(
+        vec![
+            corner([[0.14, 0.34], [0.14, 0.14], [0.34, 0.14]]),
+            corner([[0.66, 0.14], [0.86, 0.14], [0.86, 0.34]]),
+            corner([[0.86, 0.66], [0.86, 0.86], [0.66, 0.86]]),
+            corner([[0.34, 0.86], [0.14, 0.86], [0.14, 0.66]]),
+            stroke(
+                vec![[size * 0.22, size * 0.5], [size * 0.78, size * 0.5]],
+                size,
+                1.6,
+                c,
+            ),
+        ],
+        size,
+    )
+}
+
 /// A clipboard with its top clip — "read an image from the clipboard".
 pub fn clipboard(size: f32, c: Color) -> El {
     stack(
