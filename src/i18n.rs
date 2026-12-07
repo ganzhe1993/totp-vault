@@ -654,7 +654,7 @@ const ZH: &[(&str, &str)] = &[
     ("scan.screen_retry", "二维码可能被本窗口挡住，正在移开窗口重试…"),
     ("scan.screen_timeout", "屏幕截取超时，请重试。"),
     ("scan.screen_unavailable", "此设备无法截取屏幕，请改用图片识别。"),
-    ("scan.title_add", "扫描账号二维码"),
+    ("scan.title_add", "扫描二维码添加账号"),
     ("scan.title_google", "扫描 Google 转移码"),
     ("scan.title_transfer", "扫描本应用转移码"),
     ("settings.about", "关于"),
