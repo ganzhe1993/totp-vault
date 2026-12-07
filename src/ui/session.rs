@@ -62,7 +62,7 @@ pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
             .color(t.muted)
             .wrap(),
     ];
-    if let Some(err) = s.auth_error {
+    if let Some(err) = s.gate.auth_error {
         items.push(ui::notice(t, i18n::t(err)));
     }
     ui::screen(
@@ -107,7 +107,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
                 .wrap(),
         );
     }
-    if let Some(err) = s.auth_error {
+    if let Some(err) = s.gate.auth_error {
         items.push(ui::notice(t, i18n::t(err)));
         // A missing key or an old/corrupt vault cannot be fixed by retrying the gate.
         // Offer an explicit reset, never an automatic wipe: a transient keychain
@@ -131,7 +131,7 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
             t,
             label,
             "gate/unlock",
-            s.gate_job.is_none(),
+            s.gate.job.is_none(),
             |s: &mut State| {
                 let _ = s.unlock_with_gate();
             },

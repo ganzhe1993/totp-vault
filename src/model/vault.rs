@@ -164,7 +164,7 @@ impl State {
         if pending > 0 {
             self.sync = SyncState::Pending(pending);
         }
-        self.auth_error = None;
+        self.gate.auth_error = None;
         self.creating = false;
         self.screen = Screen::Codes;
     }
@@ -209,14 +209,14 @@ impl State {
     /// the key, the file is deleted rather than leaving an unopenable vault behind.
     pub fn create_vault(&mut self) -> bool {
         let Ok((vault, key)) = Vault::create(&self.vault_path) else {
-            self.auth_error = Some("create.key_failed");
+            self.gate.auth_error = Some("create.key_failed");
             return false;
         };
         let id = vault.vault_id().to_string();
         if let Err(e) = self.key_store.save(&id, &key) {
             crate::diag::error("keystore/create", &e);
             let _ = std::fs::remove_file(&self.vault_path);
-            self.auth_error = Some("create.key_failed");
+            self.gate.auth_error = Some("create.key_failed");
             return false;
         }
         self.adopt_vault(vault);
@@ -262,7 +262,7 @@ impl State {
         // The vault file is the sensitive one: remove it before its key, so a failure
         // here never leaves an unreadable file behind with no keychain entry.
         if !remove_local_file(&vault_path) {
-            self.auth_error = Some("clear.failed");
+            self.gate.auth_error = Some("clear.failed");
             self.confirm_clear_data = false;
             return false;
         }
@@ -288,7 +288,7 @@ impl State {
         };
         self.auto_lock_min = self.prefs.auto_lock_min;
         self.theme_override = self.prefs.theme_override;
-        self.auto_unlock_pending = false;
+        self.gate.auto_unlock_pending = false;
         self.lang_open = false;
         self.creating = true;
         self.screen = Screen::Unlock;
@@ -315,7 +315,7 @@ impl State {
         let _ = self.import_latest.take();
         let _ = self.sync_latest.take();
         let _ = self.add_image_latest.take();
-        self.auth_error = (!ok).then_some("clear.failed");
+        self.gate.auth_error = (!ok).then_some("clear.failed");
         ok
     }
 

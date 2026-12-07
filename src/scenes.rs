@@ -75,16 +75,16 @@ pub(crate) fn scene_unlock(s: &mut State) {
     s.screen = Screen::Unlock;
     s.vault = None;
     s.entries.clear();
-    s.auth_error = None;
-    s.platform_gate = Some(true);
+    s.gate.auth_error = None;
+    s.gate.platform = Some(true);
 }
 
 pub(crate) fn scene_create(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Unlock;
     s.creating = true;
-    s.platform_gate = Some(true);
-    s.auth_error = None;
+    s.gate.platform = Some(true);
+    s.gate.auth_error = None;
 }
 
 pub(crate) fn scene_codes(s: &mut State) {
@@ -149,7 +149,7 @@ pub(crate) fn scene_settings(s: &mut State) {
     scene_codes(s);
     s.screen = Screen::Settings;
     // The shipped default: a device with an enrolled platform gate.
-    s.platform_gate = Some(true);
+    s.gate.platform = Some(true);
 }
 
 pub(crate) fn scene_settings_hi(s: &mut State) {
@@ -185,7 +185,7 @@ pub(crate) fn scene_settings_mobile(s: &mut State) {
 /// Settings on a phone whose gate is biometric: auto-lock is stated, not pickable.
 pub(crate) fn scene_settings_biometric(s: &mut State) {
     scene_settings_mobile(s);
-    s.platform_gate = Some(true);
+    s.gate.platform = Some(true);
     s.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
     s.prefs.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
 }

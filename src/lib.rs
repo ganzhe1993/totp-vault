@@ -53,7 +53,7 @@ fn poll(s: &mut State, clock: f64, tx: &mut Tx) -> bool {
 fn on_focus(s: &mut State, focused: bool, tx: &mut Tx) {
     // The idle auto-lock reads this to decide whether it may raise the OS
     // prompt now or must wait for the next focus gain.
-    s.window_focused = focused;
+    s.gate.window_focused = focused;
     if !focused {
         return;
     }
@@ -160,8 +160,8 @@ fn app() -> App<State> {
             s.import_latest.set_waker(waker.clone());
             s.sync_latest.set_waker(waker.clone());
             s.add_image_latest.set_waker(waker.clone());
-            s.gate_verdict.set_waker(waker.clone());
-            s.gate_probe.set_waker(waker.clone());
+            s.gate.verdict.set_waker(waker.clone());
+            s.gate.probe.set_waker(waker.clone());
             s.scan.latest.set_waker(waker);
         }),
         ..AppSpec::new(
@@ -207,7 +207,7 @@ fn app() -> App<State> {
             s.camera_allowed = true; // only the live window may open a real camera
             s.screen_allowed = true; // ...and take a full-screen shot for a QR scan
             s.window = Some(window_handle.clone());
-            s.gate_parent = parent;
+            s.gate.parent = parent;
             s.save_prefs(); // persist a freshly generated sync device id
             s.start_gate_probe(); // off-thread; views never ask the platform themselves
             s.try_gate_unlock();

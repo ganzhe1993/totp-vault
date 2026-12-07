@@ -1,5 +1,35 @@
 use super::*;
 
+/// The platform gate: whether this device has one, the prompt in flight and its verdict.
+#[derive(Default)]
+pub struct Gate {
+    /// Why the last unlock was refused, as an i18n key.
+    pub auth_error: Option<&'static str>,
+    /// A biometric gate owes the sensor one prompt on the next focus gain. Set
+    /// while a phone backgrounds the app and by the desktop idle auto-lock;
+    /// consumed once, so returning to the window unlocks without a tap and a
+    /// dismissed prompt never retriggers itself.
+    pub auto_unlock_pending: bool,
+    /// Whether the live window currently has focus, kept by `on_focus`. An idle
+    /// auto-lock raises the OS prompt right away only while the window is
+    /// focused; a prompt owned by an inactive window would pull the user out of
+    /// another app, so that case waits for the focus gain instead.
+    pub window_focused: bool,
+    /// The action waiting on the platform prompt, or `None` when no prompt is up.
+    pub job: Option<GateJob>,
+    /// Verdict of the running platform prompt. The prompt itself runs on a `Latest` worker
+    /// (the UI thread must never block in the OS API); `poll` takes the answer here.
+    pub verdict: rune::Latest<bool>,
+    /// Whether the platform gate is enrolled. `None` until the startup probe lands, so
+    /// views never call the (platform, potentially async) availability check themselves.
+    pub platform: Option<bool>,
+    /// Pending availability probe; taken in `poll`.
+    pub probe: rune::Latest<bool>,
+    /// Native window handle for the system prompt's owner (Windows Hello). Captured in
+    /// `on_ready` from the live window; `None` on every other target.
+    pub parent: Option<isize>,
+}
+
 pub struct State {
     pub screen: Screen,
     pub return_to: Screen,
@@ -7,7 +37,7 @@ pub struct State {
     pub entries: Vec<Entry>,
     pub device_id: String,
     pub last_hlc: Hlc,
-    pub auth_error: Option<&'static str>,
+    pub gate: Gate,
     pub creating: bool,
     pub add: AddForm,
     pub edit_key: Option<String>,
@@ -34,29 +64,6 @@ pub struct State {
     /// bar. A field rather than a bare `cfg!` so a desktop host can still exercise the
     /// mobile-only top inset in headless tests.
     pub mobile: bool,
-    /// A biometric gate owes the sensor one prompt on the next focus gain. Set
-    /// while a phone backgrounds the app and by the desktop idle auto-lock;
-    /// consumed once, so returning to the window unlocks without a tap and a
-    /// dismissed prompt never retriggers itself.
-    pub auto_unlock_pending: bool,
-    /// Whether the live window currently has focus, kept by `on_focus`. An idle
-    /// auto-lock raises the OS prompt right away only while the window is
-    /// focused; a prompt owned by an inactive window would pull the user out of
-    /// another app, so that case waits for the focus gain instead.
-    pub window_focused: bool,
-    /// The action waiting on the platform prompt, or `None` when no prompt is up.
-    pub gate_job: Option<GateJob>,
-    /// Verdict of the running platform prompt. The prompt itself runs on a `Latest` worker
-    /// (the UI thread must never block in the OS API); `poll` takes the answer here.
-    pub gate_verdict: rune::Latest<bool>,
-    /// Whether the platform gate is enrolled. `None` until the startup probe lands, so
-    /// views never call the (platform, potentially async) availability check themselves.
-    pub platform_gate: Option<bool>,
-    /// Pending availability probe; taken in `poll`.
-    pub gate_probe: rune::Latest<bool>,
-    /// Native window handle for the system prompt's owner (Windows Hello). Captured in
-    /// `on_ready` from the live window; `None` on every other target.
-    pub gate_parent: Option<isize>,
     /// OS keystore; replaceable in headless tests.
     pub key_store: Arc<dyn crate::keystore::KeyStore>,
     /// Loaded settings; mutations are written back through `save_prefs`.
@@ -224,7 +231,10 @@ impl State {
                 ctr: 0,
                 dev: device_id,
             },
-            auth_error: None,
+            gate: Gate {
+                window_focused: true,
+                ..Gate::default()
+            },
             creating: false,
             add: AddForm::default(),
             edit_key: None,
@@ -245,13 +255,6 @@ impl State {
             locale: prefs.locale,
             theme_override: prefs.theme_override,
             mobile: cfg!(any(target_os = "android", target_os = "ios")),
-            auto_unlock_pending: false,
-            window_focused: true,
-            gate_job: None,
-            gate_verdict: rune::Latest::default(),
-            platform_gate: None,
-            gate_probe: rune::Latest::default(),
-            gate_parent: None,
             key_store: Arc::new(crate::keystore::OsKeyStore),
             prefs,
             prefs_path,
@@ -317,7 +320,7 @@ impl State {
         // Fixtures are not a device: never let a scene claim the real key store.
         s.key_store = Arc::new(crate::keystore::MemoryKeyStore::default());
         // Deterministic gate answer for views; a scene that needs the gate flips it.
-        s.platform_gate = Some(false);
+        s.gate.platform = Some(false);
         s
     }
 
@@ -502,7 +505,7 @@ impl State {
             },
             Err(e) => crate::diag::error("instance-lock", &format!("open: {e}")),
         }
-        self.auth_error = Some("gate.instance_busy");
+        self.gate.auth_error = Some("gate.instance_busy");
     }
 
     pub fn copy_uri_for(&self, key: &str, tx: &mut rune::Tx) {

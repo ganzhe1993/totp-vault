@@ -19,7 +19,7 @@ fn the_platform_gate_opens_the_next_launch() {
     let mut restarted = State::new_at(dir.join("prefs.json"));
     restarted.vault_path = r.state.vault_path.clone();
     restarted.key_store = key_store;
-    restarted.platform_gate = Some(true);
+    restarted.gate.platform = Some(true);
     assert!(
         open_with_os(&mut restarted),
         "the gate opens it next launch"
@@ -37,7 +37,7 @@ fn auto_lock_picker_can_select_never() {
     state.vault_path = vault_path;
     state.vault = Some(vault);
     state.screen = Screen::Settings;
-    state.platform_gate = Some(true);
+    state.gate.platform = Some(true);
     let mut r = rt(state);
     assert!(r.find("settings/lock-trigger").is_some());
     tap(&mut r, "settings/lock-trigger");
@@ -66,7 +66,7 @@ fn auto_lock_picker_applies_selected_minutes() {
     let dir = temp_dir("lock-minutes");
     let mut state = State::with_fixtures_at(dir.join("prefs.json"));
     state.screen = Screen::Settings;
-    state.platform_gate = Some(true);
+    state.gate.platform = Some(true);
     let mut r = rt(state);
     tap(&mut r, "settings/lock-trigger");
     assert!(r.find("option6").is_some());
@@ -173,7 +173,7 @@ fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
     state.creating = true;
     state.screen = Screen::Unlock;
     state.key_store = Arc::new(MemoryKeyStore::default());
-    state.platform_gate = Some(true);
+    state.gate.platform = Some(true);
 
     let mut r = rt(state);
     assert!(r.find("gate/start").is_some(), "the start page is up");
@@ -184,7 +184,7 @@ fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
     );
     // The button only starts the OS prompt; the verdict lands in poll.
     assert!(r.state.setup_gate());
-    assert_eq!(r.state.gate_job, Some(model::GateJob::Setup));
+    assert_eq!(r.state.gate.job, Some(model::GateJob::Setup));
     assert!(r.state.finish_gate_job(true, 0.0));
 
     assert_eq!(r.state.screen, Screen::Codes);
@@ -200,7 +200,7 @@ fn a_fresh_device_creates_the_vault_behind_the_platform_gate() {
     let mut restarted = State::new_at(prefs);
     restarted.vault_path = vault_path;
     restarted.key_store = key_store;
-    restarted.platform_gate = Some(true);
+    restarted.gate.platform = Some(true);
     assert!(open_with_os(&mut restarted), "the OS gate opens it again");
     assert_eq!(restarted.screen, Screen::Codes);
     let _ = std::fs::remove_dir_all(dir);
@@ -228,7 +228,7 @@ fn idle_auto_lock_raises_the_platform_prompt() {
     let (mut state, dir) = fresh_gated_state("auto-gate");
     state.auto_lock_min = 1;
     state.last_interaction = 0.0;
-    state.window_focused = true;
+    state.gate.window_focused = true;
     let mut r = rt(state);
     // Exactly the limit: one frame, one poll at the deadline, no follow-up poll
     // that could take the test stub's verdict and clear the job before we look.
@@ -236,7 +236,7 @@ fn idle_auto_lock_raises_the_platform_prompt() {
     assert!(r.state.vault.is_none(), "the idle timer locked the vault");
     assert_eq!(r.state.screen, Screen::Unlock);
     assert_eq!(
-        r.state.gate_job,
+        r.state.gate.job,
         Some(model::GateJob::Unlock),
         "the OS prompt is raised while the unlock page is drawn"
     );
@@ -250,18 +250,18 @@ fn idle_auto_lock_waits_for_focus_before_prompting() {
     let (mut state, dir) = fresh_gated_state("auto-gate-blur");
     state.auto_lock_min = 1;
     state.last_interaction = 0.0;
-    state.window_focused = false;
+    state.gate.window_focused = false;
     let mut r = rt(state);
     r.frame(60.0);
     assert!(r.state.vault.is_none(), "the idle timer locked the vault");
     assert!(
-        r.state.gate_job.is_none(),
+        r.state.gate.job.is_none(),
         "no prompt while another app is in front"
     );
-    assert!(r.state.auto_unlock_pending);
+    assert!(r.state.gate.auto_unlock_pending);
     // The focus callback consumes the arm through this exact call.
     assert!(r.state.resume_gate_unlock());
-    assert_eq!(r.state.gate_job, Some(model::GateJob::Unlock));
-    assert!(!r.state.auto_unlock_pending);
+    assert_eq!(r.state.gate.job, Some(model::GateJob::Unlock));
+    assert!(!r.state.gate.auto_unlock_pending);
     let _ = std::fs::remove_dir_all(dir);
 }

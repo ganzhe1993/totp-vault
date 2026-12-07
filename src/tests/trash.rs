@@ -115,8 +115,8 @@ fn expired_trash_is_cleared_on_unlock_without_bumping_the_hlc() {
     let before = state.entries[0].hlc.clone();
 
     state.lock();
-    state.platform_gate = Some(true);
-    assert!(open_with_os(&mut state), "{:?}", state.auth_error);
+    state.gate.platform = Some(true);
+    assert!(open_with_os(&mut state), "{:?}", state.gate.auth_error);
     let marker = state.entries.iter().find(|e| e.key == key).unwrap();
     assert!(marker.is_purged());
     assert!(state.trashed().is_empty());

@@ -4,19 +4,19 @@ impl State {
     /// `Some(true)` once the startup probe found an enrolled platform gate. Views read
     /// this cached answer instead of asking the platform during a paint.
     pub fn platform_gate_available(&self) -> bool {
-        self.platform_gate == Some(true)
+        self.gate.platform == Some(true)
     }
 
     /// The probe has not answered yet. Gate screens say "checking" instead of guessing
     /// which way the device will open.
     pub fn gate_probe_pending(&self) -> bool {
-        self.platform_gate.is_none()
+        self.gate.platform.is_none()
     }
 
     /// Ask a worker whether this device has an enrolled platform gate. Called from
     /// `on_ready`; the answer lands through `poll` and decides how the app opens.
     pub fn start_gate_probe(&mut self) {
-        self.gate_probe
+        self.gate.probe
             .request((), |()| crate::gate::platform_available());
     }
 
@@ -24,13 +24,13 @@ impl State {
     /// a device with no gate opens straight from the keystore, because the keystore's
     /// own at-rest protection is all the boundary that device has.
     pub fn take_gate_probe(&mut self) -> bool {
-        let Some(available) = self.gate_probe.take() else {
+        let Some(available) = self.gate.probe.take() else {
             return false;
         };
-        if self.platform_gate == Some(available) {
+        if self.gate.platform == Some(available) {
             return false;
         }
-        self.platform_gate = Some(available);
+        self.gate.platform = Some(available);
         self.enforce_lock_policy();
         if !self.creating && self.vault.is_none() {
             if available {
@@ -45,13 +45,13 @@ impl State {
     /// Start the OS prompt for `job` on a worker. Returns false when a prompt is already
     /// up (a double click must not raise two sheets).
     pub(crate) fn start_gate_prompt(&mut self, job: GateJob) -> bool {
-        if self.gate_job.is_some() {
+        if self.gate.job.is_some() {
             return false;
         }
-        self.gate_job = Some(job);
-        self.auth_error = None;
-        let parent = self.gate_parent;
-        self.gate_verdict
+        self.gate.job = Some(job);
+        self.gate.auth_error = None;
+        let parent = self.gate.parent;
+        self.gate.verdict
             .request(parent, crate::gate::platform_verify);
         true
     }
@@ -59,14 +59,14 @@ impl State {
     /// Drop a running prompt. The worker may finish later; `Latest` then discards its
     /// answer, so a lock can never be undone by a verification started before it.
     pub(crate) fn cancel_gate_prompt(&mut self) {
-        self.gate_job = None;
-        self.gate_verdict.cancel();
+        self.gate.job = None;
+        self.gate.verdict.cancel();
     }
 
     /// Land the platform prompt's verdict and finish the action that asked for it. Called
     /// from `poll` only, on the UI thread, after the OS answered.
     pub fn take_gate_verdict(&mut self, tx: &mut rune::Tx) -> bool {
-        let Some(verified) = self.gate_verdict.take() else {
+        let Some(verified) = self.gate.verdict.take() else {
             return false;
         };
         let clock = tx.clock();
@@ -80,11 +80,11 @@ impl State {
     /// The verdict handler itself, split from `Latest::take` so a test can drive a job
     /// without a real OS prompt.
     pub(crate) fn finish_gate_job(&mut self, verified: bool, _clock: f64) -> bool {
-        let Some(job) = self.gate_job.take() else {
+        let Some(job) = self.gate.job.take() else {
             return false;
         };
         if !verified {
-            self.auth_error = Some(crate::gate::FAILED);
+            self.gate.auth_error = Some(crate::gate::FAILED);
             crate::diag::warn("gate/verify", crate::gate::FAILED);
             return true;
         }
@@ -131,7 +131,7 @@ impl State {
         let id = match totpvault_vault::v2::read_vault_id(&self.vault_path) {
             Ok(id) => id,
             Err(e) => {
-                self.auth_error = Some("unlock.error");
+                self.gate.auth_error = Some("unlock.error");
                 crate::diag::error("vault/header", &e.to_string());
                 return false;
             }
@@ -139,12 +139,12 @@ impl State {
         let key = match self.key_store.load(&id) {
             Ok(Some(k)) => k,
             Ok(None) => {
-                self.auth_error = Some("gate.no_key");
+                self.gate.auth_error = Some("gate.no_key");
                 crate::diag::error("keystore", "no data key for this vault");
                 return false;
             }
             Err(e) => {
-                self.auth_error = Some("gate.no_key");
+                self.gate.auth_error = Some("gate.no_key");
                 crate::diag::error("keystore", &e);
                 return false;
             }
@@ -155,7 +155,7 @@ impl State {
                 true
             }
             Err(e) => {
-                self.auth_error = Some("unlock.error");
+                self.gate.auth_error = Some("unlock.error");
                 crate::diag::error("vault/unlock", &e.to_string());
                 false
             }

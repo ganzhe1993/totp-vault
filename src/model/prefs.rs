@@ -59,7 +59,7 @@ impl State {
         // The next focus gain runs the sensor. Arming even when the vault was
         // already locked means a dismissed prompt does not turn the following
         // return into a tap.
-        self.auto_unlock_pending = true;
+        self.gate.auto_unlock_pending = true;
         if self.vault.is_none() {
             return false;
         }
@@ -74,10 +74,10 @@ impl State {
     /// same boundary serves a desktop idle lock that happened while another app
     /// was in front.
     pub fn resume_gate_unlock(&mut self) -> bool {
-        if !self.auto_unlock_pending {
+        if !self.gate.auto_unlock_pending {
             return false;
         }
-        self.auto_unlock_pending = false;
+        self.gate.auto_unlock_pending = false;
         self.try_gate_unlock()
     }
 
@@ -92,10 +92,10 @@ impl State {
         if !self.platform_gate_available() {
             return;
         }
-        if self.window_focused {
+        if self.gate.window_focused {
             self.try_gate_unlock();
         } else {
-            self.auto_unlock_pending = true;
+            self.gate.auto_unlock_pending = true;
         }
     }
 
