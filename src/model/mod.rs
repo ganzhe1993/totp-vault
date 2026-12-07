@@ -19,6 +19,7 @@ mod transfer;
 mod types;
 mod vault;
 
+pub use crate::prefs::ThemeChoice;
 pub use state::State;
 pub use types::*;
 

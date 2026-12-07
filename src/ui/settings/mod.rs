@@ -5,7 +5,7 @@ use rune::{col, el, row, text, Align, Color, Drag, El, ImageFilter, Phase};
 use rune_kit::{Kit, Select, SelectAppearance, Slider};
 
 use crate::i18n;
-use crate::model::{QrDrag, ScanTarget, Screen, State, SyncState};
+use crate::model::{QrDrag, ScanTarget, Screen, State, SyncState, ThemeChoice};
 use crate::theme::AppTheme;
 use crate::ui::{self, icons, BODY, CAPTION, HEADING, LABEL, MONO};
 
@@ -159,11 +159,11 @@ fn lock_label(min: u32, labels: &[String]) -> String {
     labels[index].clone()
 }
 
-fn theme_name(o: u8) -> &'static str {
-    match o {
-        1 => "settings.light",
-        2 => "settings.dark",
-        _ => "settings.system",
+fn theme_name(choice: ThemeChoice) -> &'static str {
+    match choice {
+        ThemeChoice::Light => "settings.light",
+        ThemeChoice::Dark => "settings.dark",
+        ThemeChoice::System => "settings.system",
     }
 }
 

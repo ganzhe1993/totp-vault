@@ -287,7 +287,7 @@ impl State {
             dev: self.device_id.clone(),
         };
         self.auto_lock_min = self.prefs.auto_lock_min;
-        self.theme_override = self.prefs.theme_override;
+        self.theme = self.prefs.theme_override;
         self.gate.auto_unlock_pending = false;
         self.lang_open = false;
         self.creating = true;

@@ -143,7 +143,8 @@ pub struct State {
     /// Minutes of inactivity before locking; 0 means never lock automatically.
     pub auto_lock_min: u32,
     pub locale: usize,
-    pub theme_override: u8, // 0 system, 1 light, 2 dark
+    /// Appearance choice; `System` follows the OS.
+    pub theme: ThemeChoice,
     /// True on iOS/Android, where the view runs edge-to-edge under the system status
     /// bar. A field rather than a bare `cfg!` so a desktop host can still exercise the
     /// mobile-only top inset in headless tests.
@@ -290,7 +291,7 @@ impl State {
             now_sec: now_ms() / 1000,
             auto_lock_min: prefs.auto_lock_min,
             locale: prefs.locale,
-            theme_override: prefs.theme_override,
+            theme: prefs.theme_override,
             mobile: cfg!(any(target_os = "android", target_os = "ios")),
             key_store: Arc::new(crate::keystore::OsKeyStore),
             prefs,

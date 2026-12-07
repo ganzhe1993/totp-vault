@@ -37,6 +37,38 @@ pub const PHONE_TOP_PAD_MIN: i32 = 20;
 pub const PHONE_TOP_PAD_MAX: i32 = 200;
 pub const DEFAULT_PHONE_TOP_PAD: i32 = 50;
 
+/// The saved appearance choice. It travels as a number (0/1/2) so an out-of-range
+/// value from an older development build falls back to "follow system" instead of
+/// rejecting the whole preferences file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u8", into = "u8")]
+pub enum ThemeChoice {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl From<u8> for ThemeChoice {
+    fn from(value: u8) -> Self {
+        match value {
+            1 => Self::Light,
+            2 => Self::Dark,
+            _ => Self::System,
+        }
+    }
+}
+
+impl From<ThemeChoice> for u8 {
+    fn from(value: ThemeChoice) -> Self {
+        match value {
+            ThemeChoice::System => 0,
+            ThemeChoice::Light => 1,
+            ThemeChoice::Dark => 2,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Prefs {
     /// Minutes of inactivity before auto-lock; 0 disables idle locking.
@@ -51,8 +83,7 @@ pub struct Prefs {
     /// follows the system language on every launch; once true the saved choice always
     /// wins.
     pub locale_manual: bool,
-    /// 0 = follow system, 1 = light, 2 = dark.
-    pub theme_override: u8,
+    pub theme_override: ThemeChoice,
     /// Stable sync identity. A new id on every launch would look like a new device.
     pub device_id: String,
     /// Height of the top bar on screens that still have one.
@@ -84,7 +115,7 @@ impl Default for Prefs {
             auto_lock_min: DEFAULT_AUTO_LOCK_MIN,
             locale: 0,
             locale_manual: false,
-            theme_override: 0,
+            theme_override: ThemeChoice::System,
             device_id: String::new(),
             top_bar_h: DEFAULT_TOP_BAR_H,
             top_content_y: 0,
@@ -146,9 +177,6 @@ pub fn load_from(path: &Path) -> Result<Prefs, String> {
     if !p.locale_manual {
         p.locale = crate::i18n::detect();
     }
-    if p.theme_override > 2 {
-        p.theme_override = 0;
-    }
     p.top_bar_h = p.top_bar_h.clamp(TOP_BAR_H_MIN, TOP_BAR_H_MAX);
     p.top_content_y = p.top_content_y.clamp(TOP_CONTENT_Y_MIN, TOP_CONTENT_Y_MAX);
     p.phone_top_pad = p.phone_top_pad.clamp(PHONE_TOP_PAD_MIN, PHONE_TOP_PAD_MAX);
@@ -206,7 +234,7 @@ mod tests {
             auto_lock_min: 0,
             locale: 1,
             locale_manual: true,
-            theme_override: 2,
+            theme_override: ThemeChoice::Dark,
             device_id: "device-1".into(),
             top_bar_h: 42,
             top_content_y: -6,
@@ -328,7 +356,7 @@ mod tests {
         let p = load_from(&path).unwrap();
         assert_eq!(p.auto_lock_min, DEFAULT_AUTO_LOCK_MIN);
         assert!(p.locale < crate::i18n::NAMES.len());
-        assert_eq!(p.theme_override, 0);
+        assert_eq!(p.theme_override, ThemeChoice::System);
         assert_eq!(p.top_bar_h, TOP_BAR_H_MAX);
         assert_eq!(p.top_content_y, TOP_CONTENT_Y_MIN);
         assert_eq!(p.phone_top_pad, PHONE_TOP_PAD_MAX);

@@ -128,8 +128,12 @@ impl State {
     }
 
     pub fn cycle_theme(&mut self) {
-        self.theme_override = (self.theme_override + 1) % 3;
-        self.prefs.theme_override = self.theme_override;
+        self.theme = match self.theme {
+            ThemeChoice::System => ThemeChoice::Light,
+            ThemeChoice::Light => ThemeChoice::Dark,
+            ThemeChoice::Dark => ThemeChoice::System,
+        };
+        self.prefs.theme_override = self.theme;
         self.save_prefs();
     }
 

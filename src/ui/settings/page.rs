@@ -65,7 +65,7 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             t,
             "settings/theme",
             i18n::t("settings.theme"),
-            Some(i18n::t(theme_name(s.theme_override)).into()),
+            Some(i18n::t(theme_name(s.theme)).into()),
             |s: &mut State| s.cycle_theme(),
         ),
         {

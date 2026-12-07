@@ -93,7 +93,7 @@ fn settings_survive_a_restart() {
         "never-lock must survive restart"
     );
     assert_eq!(restarted.locale, 1);
-    assert_eq!(restarted.theme_override, 1);
+    assert_eq!(restarted.theme, crate::prefs::ThemeChoice::Light);
     assert_eq!(
         restarted.device_id.len(),
         36,

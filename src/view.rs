@@ -3,15 +3,15 @@
 use rune::{col, row, text, Cx, El};
 
 use crate::i18n;
-use crate::model::{Screen, State, PHONE_W};
+use crate::model::{Screen, State, ThemeChoice, PHONE_W};
 use crate::theme::{self, AppTheme};
 use crate::ui;
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let dark = match s.theme_override {
-        1 => false,
-        2 => true,
-        _ => cx.system_dark(),
+    let dark = match s.theme {
+        ThemeChoice::Light => false,
+        ThemeChoice::Dark => true,
+        ThemeChoice::System => cx.system_dark(),
     };
     let t = theme::theme(dark);
     let kit = theme::kit(dark);
