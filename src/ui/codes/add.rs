@@ -179,7 +179,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
                         s.soft_delete(&id, tx.clock());
                         s.persist_or_report(Some(tx.clock()));
                     }
-                    s.screen = Screen::Codes;
+                    s.go(Screen::Codes);
                 },
             ),
         ]

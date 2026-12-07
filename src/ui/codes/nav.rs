@@ -21,7 +21,7 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
                 t.muted
             },
         ),
-        |s: &mut State| s.screen = Screen::Codes,
+        |s: &mut State| s.go(Screen::Codes),
     ));
     content = content.child(
         row()

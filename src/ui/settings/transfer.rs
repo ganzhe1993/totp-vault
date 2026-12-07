@@ -93,7 +93,7 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
                 return;
             }
             s.show_toast(i18n::plural!("google.done", n), tx.clock());
-            s.screen = Screen::Codes;
+            s.go(Screen::Codes);
         },
     )];
     ui::screen(
@@ -198,7 +198,7 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
                 return;
             }
             s.show_toast(i18n::plural!("transfer.done", n), tx.clock());
-            s.screen = Screen::Codes;
+            s.go(Screen::Codes);
         },
     )];
     ui::screen(

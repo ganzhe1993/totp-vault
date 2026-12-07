@@ -54,7 +54,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
                                 move |s: &mut State, tx: &mut rune::Tx| {
                                     if s.restore(&id) {
                                         s.persist_or_report(Some(tx.clock()));
-                                        s.screen = Screen::Codes;
+                                        s.go(Screen::Codes);
                                         // The toast's deadline runs on the window clock.
                                         s.show_toast(i18n::t("trash.restore"), tx.clock());
                                     }
