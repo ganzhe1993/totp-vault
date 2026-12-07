@@ -10,6 +10,13 @@ impl State {
         }
     }
 
+    /// Write the active auto-lock value into state and the persisted copy. Both are
+    /// always set together, so one place owns the pair.
+    fn store_auto_lock(&mut self, minutes: u32) {
+        self.auto_lock_min = minutes;
+        self.prefs.auto_lock_min = minutes;
+    }
+
     pub fn set_auto_lock_min(&mut self, minutes: u32, clock: f64) {
         // Biometric unlock on a phone has one permitted policy. Refuse the picker's
         // value instead of trusting that the control was not drawn.
@@ -18,8 +25,7 @@ impl State {
         } else {
             minutes
         };
-        self.auto_lock_min = minutes;
-        self.prefs.auto_lock_min = minutes;
+        self.store_auto_lock(minutes);
         // Changing the timeout restarts the idle window; don't lock the user out
         // immediately after they pick a shorter interval.
         self.touch(clock);
@@ -38,15 +44,13 @@ impl State {
     /// startup probe lands; the real app persists it in `on_ready`.
     pub(crate) fn enforce_lock_policy(&mut self) {
         if self.requires_immediate_lock() {
-            self.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
-            self.prefs.auto_lock_min = crate::prefs::AUTO_LOCK_IMMEDIATE;
+            self.store_auto_lock(crate::prefs::AUTO_LOCK_IMMEDIATE);
             // The row is about to disappear; do not leave an open picker behind it.
             self.lock_open = false;
         } else if self.auto_lock_min == crate::prefs::AUTO_LOCK_IMMEDIATE {
             // A gate that is no longer biometric has a normal picker again;
             // never leave it showing a value that is not in the list.
-            self.auto_lock_min = crate::prefs::DEFAULT_AUTO_LOCK_MIN;
-            self.prefs.auto_lock_min = crate::prefs::DEFAULT_AUTO_LOCK_MIN;
+            self.store_auto_lock(crate::prefs::DEFAULT_AUTO_LOCK_MIN);
         }
     }
 
