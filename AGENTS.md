@@ -165,7 +165,7 @@ right.
   With no platform gate, opening is left to the keystore's own at-rest protection and
   the UI must say so; never invent a second secret or imply a verification that did not happen.
   The platform prompt is a presence check, not a cryptographic binding of `vault_key` — do not
-  claim one until the per-platform wrapping in `docs/PLATFORM-AUTH.md` exists.
+  claim one until per-platform key wrapping exists.
 - **A phone platform gate locks immediately.** On iOS/Android, a platform gate fixes the
   auto-lock policy to "immediately" and Settings hides the auto-lock row entirely: the vault
   locks when the window leaves the screen (the app goes to the background), not after an idle
@@ -209,8 +209,6 @@ right.
   English is the source and the fallback; ZH sits beside it in `src/i18n.rs`, DE/EL/ES/FR/IT/HI
   and ZH-Hant in `src/i18n_tables.rs`. Add a key to **all nine** — the
   `every_locale_covers_the_english_catalogue` test is the checker; there is no script.
-  Terminology, register (German **Sie**, Spanish **usted**, Italian **tu**) and the known limits
-  live in `docs/I18N.md`; update it with a new term.
 - Counts shown to the user go through `i18n::plural!`/`i18n::number` (grouping and the CLDR
   singular); a relative timestamp goes through `i18n::relative_time`. Never `to_string()` a count.
 - `prefs.json` saves the locale as its BCP-47 tag, not an index. System detection lives in

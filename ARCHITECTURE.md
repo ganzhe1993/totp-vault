@@ -28,7 +28,6 @@ src/ios_host.rs  iOS 入口：scene 生命周期的 UIKit 外壳，经 rune::ios
 
 android/         AndroidManifest.xml（cdylib 构建）
 scripts/         启动 / 构建 / 安装 / 重置脚本（.sh / .command / .cmd）与 package_release.py
-docs/PLATFORM-AUTH.md 各平台生物识别 API 的接入边界
 crates/totp      RFC 6238 + otpauth URI
 crates/qrimg     QR 解码（decode_bytes 图片 / decode_rgba 摄像头帧）
 crates/vault     v2 文件 + 明文账号转移格式
@@ -42,7 +41,7 @@ crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退
 
 ## 数据流
 
-打开 → 门禁验证：启动时在门禁工作线程探测本机是否有平台验证，结果经 `Latest` + `poll` 落回；结果是 `rune::UserPresenceResult` 而不是 bool——`Unavailable`/`NotEnrolled` 表示本机没有门禁，`LockedOut`/`Failed` 表示有门禁但拒绝并失败关闭。有验证时每次冷启动/闲置解锁都调用 `gate::platform_verify`（Windows Hello / Touch ID / pkexec；Android 交给 Rune 的 `Tx::request_user_presence`），每次 prompt 带一个 generation，锁库后旧结论一律丢弃；验证通过后才 `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`；没有验证时直接读取，并在开始页说明这是钥匙串的静态保护。平台验证不改变钥匙串的加密，真正把 key 绑到验证上的实现尚未接入（见 `docs/PLATFORM-AUTH.md`）。随后 `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先随机生成 `vault_key` 写入系统钥匙串并建库（有平台验证时先验证一次）；文件、云端 `meta` 与账号转移码里都不存在口令、口令 KDF 或应用 PIN。
+打开 → 门禁验证：启动时在门禁工作线程探测本机是否有平台验证，结果经 `Latest` + `poll` 落回；结果是 `rune::UserPresenceResult` 而不是 bool——`Unavailable`/`NotEnrolled` 表示本机没有门禁，`LockedOut`/`Failed` 表示有门禁但拒绝并失败关闭。有验证时每次冷启动/闲置解锁都调用 `gate::platform_verify`（Windows Hello / Touch ID / pkexec；Android 交给 Rune 的 `Tx::request_user_presence`），每次 prompt 带一个 generation，锁库后旧结论一律丢弃；验证通过后才 `key_store.load(vault_id)` 从系统钥匙串取 `vault_key`；没有验证时直接读取，并在开始页说明这是钥匙串的静态保护。平台验证不改变钥匙串的加密，真正把 key 绑到验证上的实现尚未接入。随后 `Vault::unlock_with_key` 验头/验外层 AEAD/逐条验 AEAD → `Entry`（明文只在解锁期间驻留内存）。首次运行先随机生成 `vault_key` 写入系统钥匙串并建库（有平台验证时先验证一次）；文件、云端 `meta` 与账号转移码里都不存在口令、口令 KDF 或应用 PIN。
 编辑 → entry.dirty=true → `persist()` 用 `vault.encrypt()` 生成新的 per-record nonce/ct 与 HLC（载荷密钥编译在应用内，任何安装都能解，换设备只填 token 即可同步）→ 临时文件 + fsync + rename。
 同步 → `local_rows` 复用本地 ciphertext → `sync_round` pull/merge/push → `sync_once` 把胜出行写回 Entry。整轮在 `rune::Latest` 工作线程上跑，`poll` 里落回状态；阶段通过 `cloud::Progress` 的原子发布给 UI，收尾写一行带分阶段耗时的 `diag::info`。
 账号转移 → 两条明文分支：本应用格式 `vault::transfer`（每码 ≤8 个完整 `PlainRecord`，JSON/base64url，单张即可导入）与 Google 兼容 `totp::build_migration_export`（`otpauth-migration`，每码 ≤10 个账号）→ 二维码逐张手动翻页，**不写任何文件、不加密**。添加账号页的扫码/图片/截图入口自动区分两种转移码与单个 `otpauth://` URI。
