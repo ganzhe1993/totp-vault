@@ -21,6 +21,29 @@ fn searching_filters_the_list() {
 }
 
 #[test]
+fn a_provider_name_hit_outranks_an_account_name_hit() {
+    let mut r = rt(State::with_fixtures());
+    // GitHub's account name now contains the query, so the old alphabetical order put
+    // it above AWS even though the query names AWS's provider.
+    let github = r
+        .state
+        .entries
+        .iter_mut()
+        .find(|e| e.plain.issuer == "GitHub")
+        .unwrap();
+    github.plain.name = "aws-admin@example.com".into();
+    r.state.search = rune::TextEdit::new("aws");
+    settle(&mut r);
+    let hits = r.state.visible();
+    assert_eq!(hits.len(), 2, "both accounts match the query");
+    assert_eq!(
+        hits[0].plain.issuer, "AWS",
+        "the provider-name hit comes first"
+    );
+    assert_eq!(hits[1].plain.issuer, "GitHub");
+}
+
+#[test]
 fn a_query_without_matches_says_the_search_found_nothing() {
     // The locale is thread-local and the prefs file may hold another one, so pin English
     // after the state is built and before the first frame draws the copy.

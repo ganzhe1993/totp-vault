@@ -1,12 +1,23 @@
 use super::types::{hlc_from, retained_payload};
 use super::*;
 
-/// A card matches when the issuer or the account name contains the lowercased query; an
-/// empty query matches every card.
+/// Search rank: the issuer is the card's title, so a hit there outranks a hit in the
+/// account name (its subtitle). Typing a provider keeps its accounts above rows that
+/// only mention the query in an account name; `None` means the entry does not match.
+fn match_rank(e: &Entry, q: &str) -> Option<u8> {
+    if q.is_empty() {
+        Some(0)
+    } else if e.plain.issuer.to_lowercase().contains(q) {
+        Some(0)
+    } else if e.plain.name.to_lowercase().contains(q) {
+        Some(1)
+    } else {
+        None
+    }
+}
+
 fn matches_query(e: &Entry, q: &str) -> bool {
-    q.is_empty()
-        || e.plain.name.to_lowercase().contains(q)
-        || e.plain.issuer.to_lowercase().contains(q)
+    match_rank(e, q).is_some()
 }
 
 fn hlc_tuple(h: &Hlc) -> totpvault_vault::v2::Hlc {
@@ -595,14 +606,16 @@ impl State {
 
     pub fn visible(&self) -> Vec<&Entry> {
         let q = self.search.text.trim().to_lowercase();
-        let mut out: Vec<&Entry> = self
+        let mut out: Vec<(u8, &Entry)> = self
             .entries
             .iter()
             .filter(|e| e.state == EntryState::Active)
-            .filter(|e| matches_query(e, &q))
+            .filter_map(|e| match_rank(e, &q).map(|rank| (rank, e)))
             .collect();
-        out.sort_by_key(|e| e.plain.name.to_lowercase());
-        out
+        // Provider-name hits first, then account-name hits; within a rank the list keeps
+        // the alphabetical-by-account order it has always used.
+        out.sort_by_cached_key(|(rank, e)| (*rank, e.plain.name.to_lowercase()));
+        out.into_iter().map(|(_, e)| e).collect()
     }
 
     /// The query hid every card even though the vault holds active accounts. The list is
