@@ -19,15 +19,9 @@ pub fn about(s: &State, t: &AppTheme) -> El {
         .items_center()
         .gap(metrics::n(4))
         .pt(metrics::n(4))
-        .child(
-            col()
-                .size(76.0, 76.0)
-                .radius(22.0)
-                .center()
-                .fill(t.brand_soft)
-                .border(1.0, t.brand.alpha(0.24))
-                .child(icons::shield(40.0, t.brand)),
-        )
+        // The product's own icon, not a themed glyph: the About page is the one screen
+        // that shows the app rather than a feature inside it.
+        .child(icons::app_icon(76.0))
         .child(text("TOTP Vault").font(ui::TITLE).color(t.text))
         .child(
             text(lead)

@@ -115,6 +115,66 @@ pub fn vault(size: f32, c: Color, behind: Color) -> El {
     )
 }
 
+/// The installed app's icon as it ships (`assets/icons/app-icon.svg`): the dark tile,
+/// the countdown ring and the keyhole shield. Considered artwork rather than a UI glyph,
+/// so its colours are fixed instead of theme tokens; use it where the app shows itself,
+/// and let the About page and the taskbar agree. For a one-colour tab glyph, use [`vault`].
+pub fn app_icon(size: f32) -> El {
+    let mid = size * 0.5;
+    let ring = size * 0.293;
+    let width = size * 0.082;
+    let arc: Vec<[f32; 2]> = (0..=28)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * 0.75 * i as f32 / 28.0;
+            [mid + ring * a.cos(), mid + ring * a.sin()]
+        })
+        .collect();
+    // The shield sits a hair below the tile's centre, as in the artwork.
+    let shield = shield_points(mid, mid + size * 0.008, size * 0.266, size * 0.32);
+    let keyhole = [mid, mid - size * 0.0195];
+    let notch = [mid, mid + size * 0.040];
+    canvas_with(move |_, _| {
+        let mut shape = Shape::new().rounded_rect_gradient(
+            [0.0, 0.0, size, size],
+            size * 0.221,
+            rune::ShapeGradient::vertical(icon_color("#15231C"), icon_color("#0A0F0C")),
+        );
+        shape = shape.stroke_with(
+            circle_points(mid, mid, ring, 48),
+            false,
+            width,
+            rune::LineCap::Round,
+            icon_color("#22312A"),
+        );
+        shape = shape.stroke_with(
+            arc.clone(),
+            false,
+            width,
+            rune::LineCap::Round,
+            icon_color("#42D97F"),
+        );
+        shape = shape.fill(shield.clone(), icon_color("#F2F6F4"));
+        shape = shape.stroke_with(
+            vec![keyhole, notch],
+            false,
+            size * 0.0254,
+            rune::LineCap::Round,
+            icon_color("#0B0F0D"),
+        );
+        shape = shape.fill(
+            circle_points(keyhole[0], keyhole[1], size * 0.0332, 16),
+            icon_color("#0B0F0D"),
+        );
+        shape
+    })
+    .size(size, size)
+    .a11y_hidden()
+}
+
+fn icon_color(spec: &str) -> Color {
+    rune::color::hex(spec).expect("icon colour literal")
+}
+
 /// A shield outline — eight points following the app mark's silhouette.
 fn shield_points(cx: f32, cy: f32, w: f32, h: f32) -> Vec<[f32; 2]> {
     const UNIT: [(f32, f32); 8] = [
