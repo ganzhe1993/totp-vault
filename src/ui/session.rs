@@ -13,7 +13,9 @@ use crate::model::State;
 use crate::theme::{metrics, AppTheme};
 use crate::ui::{self, icons, BODY, HEADING};
 
-fn badge(t: &AppTheme) -> El {
+fn badge() -> El {
+    // The app's own icon, as on the About page and the taskbar — the gate screen is
+    // the app introducing itself, not a themed glyph.
     // The badge needs its own fixed-height slot: a bare sized row reports less
     // height than it paints, which lets the title ride up over the icon.
     col()
@@ -21,14 +23,7 @@ fn badge(t: &AppTheme) -> El {
         .h(84.0)
         .items_center()
         .justify_center()
-        .child(
-            rune::row()
-                .size(62.0, 62.0)
-                .radius(20.0)
-                .center()
-                .fill(t.brand_soft)
-                .child(icons::shield(32.0, t.brand)),
-        )
+        .child(icons::app_icon(64.0))
 }
 
 fn hero(t: &AppTheme, title: &'static str) -> El {
@@ -38,7 +33,7 @@ fn hero(t: &AppTheme, title: &'static str) -> El {
         .pt(metrics::n(15))
         .pb(metrics::n(8))
         .items_center()
-        .child(badge(t))
+        .child(badge())
         .child(text(i18n::t(title)).font(HEADING).color(t.text))
 }
 
