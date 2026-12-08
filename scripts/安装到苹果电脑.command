@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # 构建 macOS 版并安装到 ~/Applications，只保留这一份。
 #
-#   ./脚本工具/安装到苹果电脑.command               release 构建 + 安装
-#   ./脚本工具/安装到苹果电脑.command --open        安装后打开
-#   ./脚本工具/安装到苹果电脑.command --debug       debug 构建（更快，体积更大）
-#   ./脚本工具/安装到苹果电脑.command --check       安装前跑 cargo check --all-targets + cargo test --workspace
+#   ./scripts/安装到苹果电脑.command               release 构建 + 安装
+#   ./scripts/安装到苹果电脑.command --open        安装后打开
+#   ./scripts/安装到苹果电脑.command --debug       debug 构建（更快，体积更大）
+#   ./scripts/安装到苹果电脑.command --check       安装前跑 cargo check --all-targets + cargo test --workspace
 #
-# 和 脚本工具/编译为苹果电脑版本.command --install 的区别：这里先把产物复制到暂存位置，
+# 和 scripts/编译为苹果电脑版本.command --install 的区别：这里先把产物复制到暂存位置，
 # 校验后替换 ~/Applications 里的旧版本，再删除 dist 里的副本，所以构建目录不会
 # 留下第二份被 Spotlight/LaunchServices 登记成“已安装”的 .app。重复运行只会替换
 # ~/Applications 里的那一份。
@@ -17,7 +17,7 @@ cd "$ROOT"
 
 APP_NAME="TOTP Vault"
 BUNDLE_ID="dev.totpvault.app"
-BUILD="$ROOT/脚本工具/编译为苹果电脑版本.command"
+BUILD="$ROOT/scripts/编译为苹果电脑版本.command"
 DEST="$HOME/Applications/$APP_NAME.app"
 DIST_APP="$ROOT/dist/$APP_NAME.app"
 STAGE="$HOME/Applications/.$APP_NAME.app.installing"
@@ -56,7 +56,7 @@ done
 
 [ "$(uname -s)" = Darwin ] || die "安装到苹果电脑.command 只能在 macOS 上运行。"
 command -v cargo >/dev/null 2>&1 || die "未找到 cargo，请先安装 Rust 工具链：https://rustup.rs"
-[ -x "$BUILD" ] || die "缺少可执行的 脚本工具/编译为苹果电脑版本.command。"
+[ -x "$BUILD" ] || die "缺少可执行的 scripts/编译为苹果电脑版本.command。"
 [ -f "$ROOT/Cargo.toml" ] || die "脚本的上一级目录不是 totp-vault 项目根目录。"
 
 # 无论构建/安装成功还是中途失败，都不把 .app 留在 dist/ 里：

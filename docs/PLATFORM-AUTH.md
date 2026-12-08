@@ -51,7 +51,7 @@ Apple 实现要点：
 - 系统拥有传感器和弹窗（`LocalAuthentication.framework`），应用只拿到 `BOOL`；人脸/指纹数据不进入进程、日志或文件。
 - `evaluatePolicy` 的回调在框架私有队列执行，平台验证在门禁工作线程上用带 90 秒超时的通道等待；等待期间每 50 ms 检查 `CancelToken`，锁库会 `invalidate` 并立即返回 `Cancelled`，超时同样 `invalidate` 并失败关闭。UI 线程不等待系统弹窗。
 - `LAError` 按类型映射：`BiometryNotEnrolled` / `PasscodeNotSet` → `NotEnrolled`（无门禁），`BiometryNotAvailable` → `Unavailable`，`BiometryLockout` → `LockedOut`（失败关闭，冷启动也不会因为锁定期而直开钥匙串），用户/系统取消 → `Cancelled`。
-- iOS 必须在 `Info.plist` 带 `NSFaceIDUsageDescription`（`脚本工具/编译为苹果手机版本.command` 已写入）；macOS 的 Touch ID 由签名后的 `.app` 使用，无需额外 entitlement。
+- iOS 必须在 `Info.plist` 带 `NSFaceIDUsageDescription`（`scripts/编译为苹果手机版本.command` 已写入）；macOS 的 Touch ID 由签名后的 `.app` 使用，无需额外 entitlement。
 - 无 Touch ID 的 Mac（Mac mini / Mac Pro / 无 Touch ID 键盘的 iMac）与未录入 Face ID/Touch ID 的设备没有门禁步骤，直接以钥匙串保护打开。
 
 Windows 实现要点：
@@ -81,7 +81,7 @@ Windows 实现要点：
 Android 实现要点：
 - prompt 由 Rune 的 `Tx::request_user_presence` 负责（`dev.rune.RuneUserPresence` 的
   `BiometricPrompt` / `KeyguardManager` 路径），应用只在 `poll` 里把请求交给它；`RuneView` /
-  `RuneActivity` 已经由 `脚本工具/安卓-启动.sh` 一起编译进 APK，没有第二套 Kotlin 桥。
+  `RuneActivity` 已经由 `scripts/安卓-启动.sh` 一起编译进 APK，没有第二套 Kotlin 桥。
 - 请求用默认的 `allow_device_credential`（允许系统 PIN / 图案 / 密码），与 Windows Hello 允许
   Hello PIN 一致；Android 不允许 `setNegativeButton` 与设备凭据并存，这一点由 Rune 的
   `effective_cancel()` 处理。
@@ -112,7 +112,7 @@ Android 实现要点：
 | Android | 未接 Camera2 | 扫码屏只显示原因；图片入口在添加账号页 |
 
 iOS 的相机权限由 `AVCaptureDevice` 在采集线程请求；`Info.plist` 的
-`NSCameraUsageDescription` 由 `脚本工具/编译为苹果手机版本.command` 写入。拒绝权限时
+`NSCameraUsageDescription` 由 `scripts/编译为苹果手机版本.command` 写入。拒绝权限时
 扫码屏显示「摄像头被占用或没有权限」，图片路径仍然可用。
 
 ## 全屏截图识别

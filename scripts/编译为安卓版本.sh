@@ -5,9 +5,9 @@
 # the build: the Android build lives in exactly one script.
 #
 # Usage:
-#   ./脚本工具/编译为安卓版本.sh                  # debug, x86_64 (emulator)
-#   ./脚本工具/编译为安卓版本.sh --release        # release, x86_64
-#   ./脚本工具/编译为安卓版本.sh --abi arm64-v8a --release
+#   ./scripts/编译为安卓版本.sh                  # debug, x86_64 (emulator)
+#   ./scripts/编译为安卓版本.sh --release        # release, x86_64
+#   ./scripts/编译为安卓版本.sh --abi arm64-v8a --release
 #
 # The signed APK lands in target/android/totp-vault/<abi>/. Toolchain: JDK 21,
 # kotlinc, Python 3 and the Android SDK/NDK (see 安卓-启动.sh).

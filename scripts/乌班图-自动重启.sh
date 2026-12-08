@@ -2,15 +2,15 @@
 # 改完就自动重启：盯着源码，构建通过后先关闭所有旧窗口、再用新二进制重新打开。
 # 应用本身只允许一个实例，所以漏掉旧窗口时新进程会直接退出、停在旧版本上。
 #
-#   ./脚本工具/乌班图-自动重启.sh                  构建 + 开窗；之后每次保存 .rs 都重建并重开窗口
-#   ./脚本工具/乌班图-自动重启.sh --check          每次保存跑门禁（check + test），不开窗
-#   ./脚本工具/乌班图-自动重启.sh --release        用 release 构建
-#   ./脚本工具/乌班图-自动重启.sh --scene codes    其余参数原样交给应用（--snap / --tree / --settle …）
+#   ./scripts/乌班图-自动重启.sh                  构建 + 开窗；之后每次保存 .rs 都重建并重开窗口
+#   ./scripts/乌班图-自动重启.sh --check          每次保存跑门禁（check + test），不开窗
+#   ./scripts/乌班图-自动重启.sh --release        用 release 构建
+#   ./scripts/乌班图-自动重启.sh --scene codes    其余参数原样交给应用（--snap / --tree / --settle …）
 #
 # 构建失败时不动正在跑的窗口：修好再保存，会自动重试。
 # 退出方式：Ctrl-C 结束监听并关闭它打开的窗口。
 #
-# 需要 cargo-watch（cargo install cargo-watch）。真正的构建与开窗仍走 脚本工具/乌班图-启动.sh，
+# 需要 cargo-watch（cargo install cargo-watch）。真正的构建与开窗仍走 scripts/乌班图-启动.sh，
 # 本脚本只负责“什么时候跑”，两个脚本的记忆点只需要维护一份。
 #
 # 注意：应用按设计每次冷启动都要过门禁（PIN / 生物识别），重开窗口后需要重新解锁。
@@ -19,7 +19,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-START="$ROOT/脚本工具/乌班图-启动.sh"
+START="$ROOT/scripts/乌班图-启动.sh"
 APP=totp-vault
 target_dir="${CARGO_TARGET_DIR:-$ROOT/target}"
 LOG="$target_dir/auto-restart.log"
@@ -45,7 +45,7 @@ usage() {
   -h, --help      显示本帮助
 
 其余参数原样交给应用，例如：
-  ./脚本工具/乌班图-自动重启.sh --scene codes --snap codes.png --settle --scale 2
+  ./scripts/乌班图-自动重启.sh --scene codes --snap codes.png --settle --scale 2
 
 Ctrl-C 结束监听，并关闭本脚本打开的窗口。
 EOF
@@ -189,7 +189,7 @@ fi
 command -v cargo >/dev/null 2>&1 || die "未找到 cargo，请先安装 Rust 工具链。"
 command -v cargo-watch >/dev/null 2>&1 || die "未找到 cargo-watch，先跑：cargo install cargo-watch"
 command -v setsid >/dev/null 2>&1 || die "未找到 setsid（util-linux），无法让窗口脱离监听的进程组。"
-[ -x "$START" ] || die "缺少可执行的 脚本工具/乌班图-启动.sh。"
+[ -x "$START" ] || die "缺少可执行的 scripts/乌班图-启动.sh。"
 mkdir -p "$target_dir"
 
 # cargo watch 是常驻前台命令：直接等它，信号处理会被一直推迟到它自己退出，
@@ -216,6 +216,6 @@ fi
 cargo watch -q \
     -w src -w crates -w assets \
     -w Cargo.toml -w Cargo.lock -w build.rs -w rune.toml \
-    -- "$ROOT/脚本工具/乌班图-自动重启.sh" --run-once="$mode" ${forward[@]+"${forward[@]}"} &
+    -- "$ROOT/scripts/乌班图-自动重启.sh" --run-once="$mode" ${forward[@]+"${forward[@]}"} &
 watch_pid=$!
 wait "$watch_pid" || true

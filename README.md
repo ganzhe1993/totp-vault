@@ -11,4 +11,4 @@
 - **九种语言**：English、简体中文、繁體中文、Deutsch、Ελληνικά、Español、Français、Italiano、हिन्दी；浅色 / 深色 / 跟随系统。
 - **五个平台**：Windows、macOS、Linux、iOS、Android，同一份 Rust 代码、原生窗口，不套 WebView。
 
-构建与打包脚本在 `脚本工具/`。安全边界见 [`SECURITY.md`](SECURITY.md)，模块划分见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
+构建与打包脚本在 `scripts/`。安全边界见 [`SECURITY.md`](SECURITY.md)，模块划分见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。

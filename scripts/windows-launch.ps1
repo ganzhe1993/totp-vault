@@ -1,8 +1,8 @@
 ﻿# TOTP Vault 的 Windows 启动器：默认增量构建后直接开窗。
-# 入口是 脚本工具/视窗-启动.cmd（双击即可），也可以直接：
+# 入口是 scripts/视窗-启动.cmd（双击即可），也可以直接：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File windows-launch.ps1
 #
-# 参数与 脚本工具/乌班图-启动.sh 保持一致：
+# 参数与 scripts/乌班图-启动.sh 保持一致：
 #   （无开关）      增量构建后打开窗口
 #   --check         只跑门禁：cargo check --all-targets + cargo test --workspace
 #   --quick         不构建，直接跑现有二进制
@@ -32,7 +32,7 @@ function Die([string]$text) {
 }
 
 function Show-Usage {
-    Write-Host '用法: 脚本工具\视窗-启动.cmd [开关] [传给应用的参数]'
+    Write-Host '用法: scripts\视窗-启动.cmd [开关] [传给应用的参数]'
     Write-Host ''
     Write-Host '  （无开关）       增量构建后打开窗口'
     Write-Host '  -c, --check     只跑门禁：cargo check --all-targets + cargo test --workspace'
@@ -42,9 +42,9 @@ function Show-Usage {
     Write-Host '  -h, --help      显示本帮助'
     Write-Host ''
     Write-Host '其余参数原样交给应用，例如：'
-    Write-Host '  脚本工具\视窗-启动.cmd --scene codes --snap codes.png --settle --scale 2'
-    Write-Host '  脚本工具\视窗-启动.cmd --list-scenes'
-    Write-Host '  脚本工具\视窗-启动.cmd --tree tree.json --scene codes --settle'
+    Write-Host '  scripts\视窗-启动.cmd --scene codes --snap codes.png --settle --scale 2'
+    Write-Host '  scripts\视窗-启动.cmd --list-scenes'
+    Write-Host '  scripts\视窗-启动.cmd --tree tree.json --scene codes --settle'
 }
 
 # 构建只转发编译进度与错误：Rune 依赖的 warning 有上百行，会把真正要看的两行埋掉。

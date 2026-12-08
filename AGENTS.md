@@ -11,16 +11,16 @@ security boundary and the source of the invariants below; keep all three in sync
 
 ```sh
 rune dev                                  # hot-patch function bodies, rebuild on structure changes
-./脚本工具/乌班图-启动.sh                          # build + open the window (~0.2 s warm, no gates)
-./脚本工具/乌班图-自动重启.sh                      # watch src/, rebuild + reopen the window on every save
-./脚本工具/乌班图-自动重启.sh --check              # same watcher, but runs the gates on every save
-./脚本工具/乌班图-启动.sh --check                  # the gates only: check --all-targets + test --workspace (~35 s)
-./脚本工具/乌班图-启动.sh --quick                  # skip the build, run the binary as-is
-./脚本工具/乌班图-启动.sh --build-only             # build without opening a window (the watcher uses this)
-./脚本工具/双端-启动.command                       # macOS window + iOS Simulator together; --watch rebuilds both
-./脚本工具/编译为苹果手机版本.command --simulator  # iOS Simulator only (booted device, else first iPhone)
-./脚本工具/编译为视窗版本.sh                       # Windows: build + open dist/Windows/totp-vault.exe
-.\脚本工具\视窗-启动.cmd                           # Windows: debug build + open the window (no Git Bash needed)
+./scripts/乌班图-启动.sh                          # build + open the window (~0.2 s warm, no gates)
+./scripts/乌班图-自动重启.sh                      # watch src/, rebuild + reopen the window on every save
+./scripts/乌班图-自动重启.sh --check              # same watcher, but runs the gates on every save
+./scripts/乌班图-启动.sh --check                  # the gates only: check --all-targets + test --workspace (~35 s)
+./scripts/乌班图-启动.sh --quick                  # skip the build, run the binary as-is
+./scripts/乌班图-启动.sh --build-only             # build without opening a window (the watcher uses this)
+./scripts/双端-启动.command                       # macOS window + iOS Simulator together; --watch rebuilds both
+./scripts/编译为苹果手机版本.command --simulator  # iOS Simulator only (booted device, else first iPhone)
+./scripts/编译为视窗版本.sh                       # Windows: build + open dist/Windows/totp-vault.exe
+.\scripts\视窗-启动.cmd                           # Windows: debug build + open the window (no Git Bash needed)
 cargo run                                 # normal run
 cargo check && cargo test                 # must pass before any handoff
 cargo run -- --list-scenes                # named states
@@ -49,8 +49,8 @@ src/android_jni.rs  audited `unsafe`: JNI_OnLoad -> VM/Application -> ndk-contex
 src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthentication)
 src/camera.rs      camera capture; iOS AVFoundation bridge (audited `unsafe`, objc2)
 android/       AndroidManifest.xml for the cdylib build
-scripts/       CI-only tools: package_release.py turns artifacts into release assets
-脚本工具/       launchers, build/install and reset scripts (.sh / .command);
+scripts/       launchers, build/install and reset scripts (.sh / .command),
+               plus package_release.py (CI artifacts -> release assets);
                安卓-启动.sh builds + installs the APK (no Gradle)
 ```
 
@@ -152,7 +152,7 @@ right.
 
 - **One window per user.** `src/main.rs` claims `rune::single_instance("dev.totpvault.app")`
   before `start()` unless `rune::is_headless()`, so a second launch focuses the running window
-  and exits while headless snapshots still run beside it. `脚本工具/乌班图-自动重启.sh` closes every
+  and exits while headless snapshots still run beside it. `scripts/乌班图-自动重启.sh` closes every
   running instance (script-started, manual, either profile) before starting the rebuilt one.
 
 - **No secret before the gate.** Nothing derived from the vault (codes, account names,
@@ -385,7 +385,7 @@ do not, plus the evidence that they are true.
   `DeviceOwnerAuthentication` (that variant adds the password downgrade). (`LAContext.h`)
 - **Bash 3.2 swallows a multibyte char after `$VAR`.** Writing `$NAME）` tries to expand a
   variable whose name includes the first byte of `）` and dies under `set -u`; use `${NAME}`
-  before Chinese punctuation. (`脚本工具/编译为苹果电脑版本.command`)
+  before Chinese punctuation. (`scripts/编译为苹果电脑版本.command`)
 - **Accessibility is built from the tree, not from wrappers.** Unlabelled layout wrappers are
   omitted, an icon-only control needs `.label(..)` or `.help(..)`, and a test can read
   `Runtime::accessibility_json()` or fire `accessibility_action(..)`. (`el/a11y.rs`,

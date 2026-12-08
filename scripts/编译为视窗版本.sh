@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 把 TOTP Vault 编译成 Windows 上双击就能打开的桌面程序，并直接启动它测试。
 #
-#   ./脚本工具/编译为视窗版本.sh             发布构建（完整 LTO + 单 codegen unit，慢但体积最小），产出 dist/Windows/ 并打开
-#   ./脚本工具/编译为视窗版本.sh --fast      快速构建：关闭 LTO，只适合本地反复调试
-#   ./脚本工具/编译为视窗版本.sh --debug     更快的 debug 构建（日志直接可见）
-#   ./脚本工具/编译为视窗版本.sh --no-open   只构建，不启动
-#   ./脚本工具/编译为视窗版本.sh --no-zip    不生成发布 zip
-#   ./脚本工具/编译为视窗版本.sh --check     构建前跑 cargo check --all-targets + cargo test --workspace
-#   ./脚本工具/编译为视窗版本.sh --rebuild   忽略缓存，强制重新编译
+#   ./scripts/编译为视窗版本.sh             发布构建（完整 LTO + 单 codegen unit，慢但体积最小），产出 dist/Windows/ 并打开
+#   ./scripts/编译为视窗版本.sh --fast      快速构建：关闭 LTO，只适合本地反复调试
+#   ./scripts/编译为视窗版本.sh --debug     更快的 debug 构建（日志直接可见）
+#   ./scripts/编译为视窗版本.sh --no-open   只构建，不启动
+#   ./scripts/编译为视窗版本.sh --no-zip    不生成发布 zip
+#   ./scripts/编译为视窗版本.sh --check     构建前跑 cargo check --all-targets + cargo test --workspace
+#   ./scripts/编译为视窗版本.sh --rebuild   忽略缓存，强制重新编译
 #
 # 源码（src/、crates/、assets/、Cargo.toml、Cargo.lock）没变时直接复用上次的
 # dist/Windows/totp-vault.exe，不调用 cargo，也不重新复制或打包。
@@ -242,5 +242,5 @@ fi
 
 say "完成"
 printf '    双击运行：%s\n' "$OUT_DIR/${APP}.exe"
-printf '    以后改了代码：重新运行 ./脚本工具/编译为视窗版本.sh（源码没变会直接复用）\n'
+printf '    以后改了代码：重新运行 ./scripts/编译为视窗版本.sh（源码没变会直接复用）\n'
 printf '    本地快速调试：加上 --fast 关闭 LTO，编译更快\n'

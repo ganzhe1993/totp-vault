@@ -82,7 +82,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - name: Build release APK
-        run: bash "脚本工具/安卓-启动.sh" --build-only --release --abi arm64-v8a
+        run: bash "scripts/安卓-启动.sh" --build-only --release --abi arm64-v8a
       - uses: actions/upload-artifact@v7
         with:
           name: totp-vault-Android-arm64
@@ -95,7 +95,7 @@ jobs:
     env:
       # The Xcode project and the Rust link both target iOS 15: a lower Rust
       # default makes prebuilt NEON objects reference libSystem symbols that
-      # the 10.0 link cannot resolve. See 脚本工具/编译为苹果手机版本.command.
+      # the 10.0 link cannot resolve. See scripts/编译为苹果手机版本.command.
       IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@v7
@@ -109,7 +109,7 @@ jobs:
           shared-key: ios-arm64
           cache-on-failure: true
       - name: Build unsigned iPhone app
-        run: bash "脚本工具/编译为苹果手机版本.command" --build-only --unsigned
+        run: bash "scripts/编译为苹果手机版本.command" --build-only --unsigned
       - name: Package .ipa
         shell: bash
         run: |

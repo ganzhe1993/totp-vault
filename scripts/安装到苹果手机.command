@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # 构建、签名并安装到已配对的 iPhone（真机），同一 bundle id 原地替换。
 #
-#   ./脚本工具/安装到苹果手机.command                  release 构建 + 安装 + 启动
-#   ./脚本工具/安装到苹果手机.command --debug          debug 构建（更快，体积更大）
-#   ./脚本工具/安装到苹果手机.command --device <UDID>  指定设备（也可用 DEVICE 环境变量）
-#   ./脚本工具/安装到苹果手机.command --check          安装前跑 cargo check --all-targets + cargo test --workspace
+#   ./scripts/安装到苹果手机.command                  release 构建 + 安装 + 启动
+#   ./scripts/安装到苹果手机.command --debug          debug 构建（更快，体积更大）
+#   ./scripts/安装到苹果手机.command --device <UDID>  指定设备（也可用 DEVICE 环境变量）
+#   ./scripts/安装到苹果手机.command --check          安装前跑 cargo check --all-targets + cargo test --workspace
 #
 # 不会先卸载：iOS 按 bundle id 覆盖安装，应用数据（密码库）保留，设备上始终只有一份。
 # 安装完成后会删除 dist/ios 里的 .app，只把 provisioning profile 缓存在 target/ios-install/，
@@ -16,7 +16,7 @@ cd "$ROOT"
 
 APP_NAME="TOTP Vault"
 BUNDLE_ID="dev.totpvault.app"
-BUILD="$ROOT/脚本工具/编译为苹果手机版本.command"
+BUILD="$ROOT/scripts/编译为苹果手机版本.command"
 DIST_APP="$ROOT/dist/ios/$APP_NAME.app"
 PROFILE_CACHE="$ROOT/target/ios-install/embedded.mobileprovision"
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
@@ -39,9 +39,9 @@ usage() {
   -h, --help            显示本帮助
 
 也可以用环境变量指定设备：
-  DEVICE=<UDID> ./脚本工具/安装到苹果手机.command
+  DEVICE=<UDID> ./scripts/安装到苹果手机.command
 
-只安装真机；模拟器请继续用 脚本工具/编译为苹果手机版本.command --simulator。
+只安装真机；模拟器请继续用 scripts/编译为苹果手机版本.command --simulator。
 EOF
 }
 
@@ -63,7 +63,7 @@ done
 
 [ "$(uname -s)" = Darwin ] || die "安装到苹果手机.command 只能在 macOS 上运行。"
 command -v xcrun >/dev/null 2>&1 || die "未找到 xcrun，请先安装 Xcode。"
-[ -x "$BUILD" ] || die "缺少可执行的 脚本工具/编译为苹果手机版本.command。"
+[ -x "$BUILD" ] || die "缺少可执行的 scripts/编译为苹果手机版本.command。"
 [ -f "$ROOT/Cargo.toml" ] || die "脚本的上一级目录不是 totp-vault 项目根目录。"
 
 # 无论安装成功还是中途失败，都不把 .app 留在 dist/ios 里。

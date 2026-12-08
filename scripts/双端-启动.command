@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 同一个 src/，两个窗口一起看：macOS 原生窗口 + iOS 模拟器。
 #
-#   ./脚本工具/双端-启动.command                    增量构建后同时打开 macOS 窗口和 iOS 模拟器
-#   ./脚本工具/双端-启动.command --release          release 构建（更慢，动画/性能更接近真机）
-#   ./脚本工具/双端-启动.command --build-only       只构建两端产物，不开窗
-#   ./脚本工具/双端-启动.command --watch            窗口开着，保存源码就重建并重开两个窗口
-#   SIM_DEVICE="iPhone 17 Pro" ./脚本工具/双端-启动.command   指定模拟器机型
+#   ./scripts/双端-启动.command                    增量构建后同时打开 macOS 窗口和 iOS 模拟器
+#   ./scripts/双端-启动.command --release          release 构建（更慢，动画/性能更接近真机）
+#   ./scripts/双端-启动.command --build-only       只构建两端产物，不开窗
+#   ./scripts/双端-启动.command --watch            窗口开着，保存源码就重建并重开两个窗口
+#   SIM_DEVICE="iPhone 17 Pro" ./scripts/双端-启动.command   指定模拟器机型
 #
-# macOS 端跑 target/<profile>/totp-vault；iOS 端调 脚本工具/编译为苹果手机版本.command --simulator，产物在
+# macOS 端跑 target/<profile>/totp-vault；iOS 端调 scripts/编译为苹果手机版本.command --simulator，产物在
 # dist/ios-sim/"TOTP Vault".app 并装进模拟器。两端共用同一份视图代码，改完再跑一遍
 # 本脚本就能对照效果（--watch 会在保存时自动重来）。
 #
@@ -21,7 +21,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 APP=totp-vault
-IOS_BUILD="$ROOT/脚本工具/编译为苹果手机版本.command"
+IOS_BUILD="$ROOT/scripts/编译为苹果手机版本.command"
 profile=debug
 mode=run
 watch=0
@@ -41,8 +41,8 @@ usage() {
   -h, --help      显示本帮助
 
 模拟器机型用环境变量指定：
-  SIM_DEVICE="iPhone 17 Pro" ./脚本工具/双端-启动.command
-  SIM_DEVICE=<模拟器 UDID>   ./脚本工具/双端-启动.command
+  SIM_DEVICE="iPhone 17 Pro" ./scripts/双端-启动.command
+  SIM_DEVICE=<模拟器 UDID>   ./scripts/双端-启动.command
 EOF
 }
 
@@ -56,10 +56,10 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ "$(uname -s)" = Darwin ] || die "脚本工具/双端-启动.command 需要 macOS（iOS 模拟器依赖 Xcode）。"
+[ "$(uname -s)" = Darwin ] || die "scripts/双端-启动.command 需要 macOS（iOS 模拟器依赖 Xcode）。"
 command -v cargo >/dev/null 2>&1 || die "未找到 cargo，请先安装 Rust 工具链。"
 [ -f "$ROOT/Cargo.toml" ] || die "脚本的上一级目录不是 totp-vault 项目根目录。"
-[ -x "$IOS_BUILD" ] || die "缺少可执行的 脚本工具/编译为苹果手机版本.command。"
+[ -x "$IOS_BUILD" ] || die "缺少可执行的 scripts/编译为苹果手机版本.command。"
 
 target_dir="${CARGO_TARGET_DIR:-$ROOT/target}"
 bin="$target_dir/$profile/$APP"
@@ -125,7 +125,7 @@ start_macos() {
 }
 
 # ---- iOS 模拟器窗口 ----
-# 脚本工具/编译为苹果手机版本.command 一次完成编译、打包、安装和启动，失败会自己带着错误退出。
+# scripts/编译为苹果手机版本.command 一次完成编译、打包、安装和启动，失败会自己带着错误退出。
 build_ios() {
     say "构建 iOS 模拟器包（${profile}）"
     "$IOS_BUILD" --simulator --build-only ${ios_flags[@]+"${ios_flags[@]}"}
