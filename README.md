@@ -1,6 +1,6 @@
 # TOTP Vault
 
-离线优先的 TOTP 验证器，桌面和手机共用一套界面。密钥只在本机加密保存；可选把自己的 Cloudflare D1 当作同步后端，多台设备共用一个密码库。
+离线优先的 TOTP 验证器，用 Rust 编写，界面基于 Rune UI 框架由 GPU 直接渲染，桌面和手机共用一套视图。密钥只在本机加密保存；可选把自己的 Cloudflare D1 当作同步后端，多台设备共用一个密码库。
 
 ## 功能
 
@@ -9,6 +9,6 @@
 - **验证码管理**：倒计时环、点击复制（15 秒后清空剪贴板）、搜索、编辑、90 天回收站、彻底删除后无法复活。
 - **导入导出**：摄像头实时扫码、桌面截图 / 剪贴板 / 图片识别、`otpauth://` URI、Google 转移码批量导入；也能生成转移码给其他验证器。
 - **九种语言**：English、简体中文、繁體中文、Deutsch、Ελληνικά、Español、Français、Italiano、हिन्दी；浅色 / 深色 / 跟随系统。
-- **五个平台**：Windows、macOS、Linux、iOS、Android，同一份代码。
+- **五个平台**：Windows、macOS、Linux、iOS、Android，同一份 Rust 代码、原生窗口，不套 WebView。
 
 构建与打包脚本在 `脚本工具/`。安全边界见 [`SECURITY.md`](SECURITY.md)，模块划分见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
