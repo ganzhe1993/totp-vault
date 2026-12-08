@@ -2,26 +2,34 @@
 
 ```
 src/main.rs      桌面入口：单实例 claim（headless 除外）→ totp_vault::start()
-src/lib.rs       AppSpec、poll/on_key/焦点回调、Runtime 装配
+src/lib.rs       AppSpec、poll/on_key/焦点回调、Runtime 装配；模块树与审计过的 unsafe 岛屿
 src/scenes.rs    命名无头状态：快照与测试共用的夹具
-src/tests/       按领域拆分的 Runtime 测试（codes / entry / gate / sync …）
+src/tests/       按领域拆分的 Runtime 测试（codes / entry / gate / layout / scan / scenes / sync / transfer / trash）
 src/view.rs      纯 view(s, cx) -> El，浮层（回收站确认、URI、删凭据）
-src/ui/<page>/   codes / settings / session / scan / icons / 共享组件，每个屏幕一个模块
+src/ui/mod.rs    共享绘制：外壳、卡片、按钮、输入框、浮层与字号
+src/ui/codes/    验证码列表、添加/编辑、回收站、底部导航（list / add / trash / nav）
+src/ui/settings/ 设置页与它的子页：设置、云同步、备份/恢复、转移码、关于（page / cloud / backup / transfer / about）
+src/ui/session.rs 首次运行开始页与打开门禁页
+src/ui/scan.rs   共享扫码屏：实时预览 + 自动解码（添加账号 / Google 转移 / 本应用转移共用）
+src/ui/icons.rs  矢量图标；只含图标的控件在调用处补 label
 src/model/<area>.rs 状态与纯逻辑：state / types / gate / vault / sync / scan / transfer / prefs
 src/cloud/       D1 行映射、凭据文件加解密、token 导入、一轮同步、错误分类
-src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端有平台门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID
+src/prefs.rs     非敏感设置（prefs.json）：锁定（移动端有平台门禁时固定「立即」，设置页隐藏）/语言/外观/设备 ID/栏位几何与手机安全区留白
 src/keystore.rs  vault_key 的唯一持久位置：平台系统钥匙串（可注入测试实现）
 src/gate.rs      打开门禁：只有平台验证（Linux=polkit(pkexec)，macOS/iOS=LocalAuthentication，Windows=Windows Hello；Android 走 Rune 的 Tx::request_user_presence），没有应用 PIN
-docs/PLATFORM-AUTH.md 各平台生物识别 API 的接入边界
 src/diag.rs      上限 256 KiB 的诊断日志，导入/同步/备份/写入失败留痕
 src/theme.rs     双主题与 rune-kit 调色
 src/i18n.rs      九种语言的 UI 文案查找 + 系统语言探测（EN/ZH 人工校对；其余七表在 i18n_tables.rs，键集必须与 EN 完全一致）
 src/i18n_tables.rs 德/希/西/法/意/印地/繁中校对文案表（守卫禁止空表/缺键；查找仍保留英文兜底）
 src/camera.rs    摄像头采集：桌面走 nokhwa 原生后端、iOS 走 AVFoundation 桥，帧转 RGBA；spawn 抓帧线程
 src/screen.rs    桌面自动截图：Linux XDG portal、macOS screencapture、Windows PowerShell；移动端桩实现
-src/ui/scan.rs   共享扫码屏：实时预览 + 自动解码
+src/android_jni.rs Android 入口：JNI_OnLoad 把 JavaVM / Application 交给 Rune 与 ndk-context（审计过的 unsafe）
+src/ios_host.rs  iOS 入口：scene 生命周期的 UIKit 外壳，经 rune::ios::view_app 挂载视图（审计过的 unsafe）
 
-crates/totp      RFC 6238 + otpauth URI（沿用 v3 实现）
+android/         AndroidManifest.xml（cdylib 构建）
+scripts/         启动 / 构建 / 安装 / 重置脚本（.sh / .command / .cmd）与 package_release.py
+docs/PLATFORM-AUTH.md 各平台生物识别 API 的接入边界
+crates/totp      RFC 6238 + otpauth URI
 crates/qrimg     QR 解码（decode_bytes 图片 / decode_rgba 摄像头帧）
 crates/vault     v2 文件 + 明文账号转移格式
 crates/sync      纯逻辑：HLC、merge、outbox、游标、故障注入（无 IO）
@@ -29,6 +37,8 @@ crates/d1        D1 REST 客户端（SQL 常量、参数化、白名单 id、退
 ```
 
 分层铁律：`sync` 不知道 HTTP，`d1` 不知道合并规则；只通过 `SyncTransport` 交互。`view` 不做 IO、不持锁、不打印；所有动作在 handler / `poll` 中。场景与测试全部 headless。
+
+`unsafe` 在整个 crate 被禁止，只有五处审计过的岛屿 `#[allow(unsafe_code)]`：`android_jni`、`ios_host`、`camera` 的 iOS AVFoundation 桥、`gate` 的 LocalAuthentication 与 Windows COM 初始化。
 
 ## 数据流
 
