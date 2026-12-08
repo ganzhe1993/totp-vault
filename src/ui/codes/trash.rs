@@ -25,7 +25,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
                 .key(key.clone())
                 .w_full()
                 .gap(metrics::n(5))
-                .padding(metrics::n(7))
+                .padding(metrics::CARD_PAD)
                 .radius(16.0)
                 .fill(t.surface)
                 .border(1.0, t.line)

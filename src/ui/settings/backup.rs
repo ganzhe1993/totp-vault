@@ -11,7 +11,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
     let mut same = ui::card(t)
         .key("backup/same")
         // A tighter card padding keeps the frame off the full-width symbol.
-        .padding(metrics::n(7))
+        .padding(metrics::CARD_PAD)
         .child(
             text(i18n::t("backup.same_title"))
                 .font(HEADING)
@@ -55,7 +55,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
     // Branch 2: Google Authenticator-compatible migration codes.
     let mut google = ui::card(t)
         .key("backup/google-method")
-        .padding(metrics::n(7))
+        .padding(metrics::CARD_PAD)
         .child(
             text(i18n::t("backup.google_title"))
                 .font(HEADING)

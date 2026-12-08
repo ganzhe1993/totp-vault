@@ -10,7 +10,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         let mut items = vec![col()
             .w_full()
             .gap(metrics::n(4))
-            .padding(metrics::n(7))
+            .padding(metrics::CARD_PAD)
             .radius(16.0)
             .fill(t.brand_soft)
             .child(

@@ -153,7 +153,7 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
         .w_full()
         .min_h(86.0)
         .gap(metrics::n(5))
-        .padding(metrics::n(7))
+        .padding(metrics::CARD_PAD)
         .pr(metrics::n(9))
         .radius(k.radius.md)
         .fill(t.surface)

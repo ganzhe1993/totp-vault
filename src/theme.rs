@@ -120,6 +120,10 @@ pub mod metrics {
     /// The page inset: every screen keeps its content one uniform step from the window
     /// edge, and the gaps between its sections use the same step.
     pub const PAD: f32 = n(5);
+
+    /// The inner padding of a surface card (the vault list, trash, sync and transfer
+    /// cards). It sits one grid step looser than the page inset.
+    pub const CARD_PAD: f32 = n(6);
     /// A text field's height, so a row that wraps one can size its spacing around it.
     pub const FIELD_H: f32 = 44.0;
     pub const CARD_RADIUS: f32 = 18.0;
