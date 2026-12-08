@@ -37,28 +37,28 @@ fn hero(t: &AppTheme, title: &'static str) -> El {
         .child(text(i18n::t(title)).font(HEADING).color(t.text))
 }
 
+/// The one line a gate screen owes the user only when the device cannot just open:
+/// the probe has not answered, the gate refuses, or there is no gate at all.
+fn status_note(s: &State) -> Option<&'static str> {
+    if s.gate_probe_pending() {
+        Some(crate::gate::CHECKING)
+    } else if let Some(reason) = s.gate_refused() {
+        Some(reason)
+    } else if !s.platform_gate_available() {
+        Some(crate::gate::NO_PLATFORM)
+    } else {
+        None
+    }
+}
+
 /// First run: create the empty, keystore-only vault. On a device with a platform
 /// gate the OS must prove the user first; with no gate the button is the whole step.
 pub fn create(s: &State, t: &AppTheme, _k: &Kit) -> El {
     let pending = s.gate_probe_pending();
-    let available = s.platform_gate_available();
-    let note = if pending {
-        crate::gate::CHECKING
-    } else if let Some(reason) = s.gate_refused() {
-        reason
-    } else if available {
-        crate::gate::NOTE
-    } else {
-        crate::gate::NO_PLATFORM
-    };
-    let mut items = vec![
-        hero(t, "gate.setup_title"),
-        text(i18n::t(note)).font(BODY).color(t.muted).wrap(),
-        text(i18n::t("gate.setup_note"))
-            .font(BODY)
-            .color(t.muted)
-            .wrap(),
-    ];
+    let mut items = vec![hero(t, "gate.setup_title")];
+    if let Some(key) = status_note(s) {
+        items.push(text(i18n::t(key)).font(BODY).color(t.muted).wrap());
+    }
     if let Some(err) = s.gate.auth_error {
         items.push(ui::notice(t, i18n::t(err)));
     }
@@ -88,23 +88,9 @@ pub fn unlock(s: &State, t: &AppTheme, _k: &Kit) -> El {
     let available = s.platform_gate_available();
     let mut items = vec![hero(t, "gate.unlock_title")];
     // The button already says what will happen; a sentence repeating it is noise.
-    // Only the two states the button cannot explain get a line.
-    if pending {
-        items.push(
-            text(i18n::t(crate::gate::CHECKING))
-                .font(BODY)
-                .color(t.muted)
-                .wrap(),
-        );
-    } else if let Some(reason) = s.gate_refused() {
-        items.push(text(i18n::t(reason)).font(BODY).color(t.muted).wrap());
-    } else if !available {
-        items.push(
-            text(i18n::t(crate::gate::NO_PLATFORM))
-                .font(BODY)
-                .color(t.muted)
-                .wrap(),
-        );
+    // Only the states the button cannot explain get a line.
+    if let Some(key) = status_note(s) {
+        items.push(text(i18n::t(key)).font(BODY).color(t.muted).wrap());
     }
     if let Some(err) = s.gate.auth_error {
         items.push(ui::notice(t, i18n::t(err)));

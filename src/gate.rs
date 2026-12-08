@@ -32,15 +32,6 @@ pub const LABEL: &str = if cfg!(target_os = "windows") {
 } else {
     "gate.biometric"
 };
-pub const NOTE: &str = if cfg!(target_os = "windows") {
-    "gate.hello_note"
-} else if cfg!(target_os = "linux") {
-    "gate.system_note"
-} else if cfg!(target_os = "android") {
-    "gate.android_note"
-} else {
-    "gate.biometric_note"
-};
 pub const USE: &str = if cfg!(target_os = "windows") {
     "gate.use_hello"
 } else if cfg!(target_os = "linux") {
