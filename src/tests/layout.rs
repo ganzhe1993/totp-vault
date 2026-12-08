@@ -72,6 +72,38 @@ fn codes_list_uses_one_inset_around_the_search_row() {
     }
 }
 
+/// The scroll viewport stops one inset above the bottom navigation — the same inset the
+/// search row keeps around the field — so a card the list cuts off never touches the bar.
+#[test]
+fn codes_list_stops_one_inset_above_the_bottom_nav() {
+    let r = rt(State::with_fixtures());
+    let pad = crate::theme::metrics::PAD;
+    let [field_x, field_y, _, field_h] = r.presented("codes/search-input").unwrap().0;
+    let [_, body_y, _, body_h] = r.presented("body").unwrap().0;
+    let [_, nav_y, nav_w, nav_h] = r.presented("bottom-nav").unwrap().0;
+    assert_eq!(
+        field_x, pad,
+        "the search field keeps the page inset on the left"
+    );
+    assert_eq!(
+        field_y + field_h + pad,
+        body_y,
+        "the list starts one inset below the search field"
+    );
+    assert_eq!(
+        body_y + body_h + pad,
+        nav_y,
+        "the list stops one inset above the bottom nav"
+    );
+    assert_eq!(nav_w, PHONE_W);
+    let [_, _, _, screen_h] = r.presented("screen/codes").unwrap().0;
+    assert_eq!(
+        nav_y + nav_h,
+        screen_h,
+        "the bar still reaches the window's bottom edge"
+    );
+}
+
 #[test]
 fn window_titlebar_band_keeps_the_phone_content_below_it() {
     let (state, dir) = temp_fixture(Screen::Codes);
@@ -234,17 +266,21 @@ fn phone_top_pad_clamps_and_persists() {
 
 #[test]
 fn settings_bottom_card_keeps_gap_above_nav() {
-    let (state, dir) = temp_fixture(Screen::Settings);
+    let (mut state, dir) = temp_fixture(Screen::Settings);
+    // A phone shows the layout block, so the list is taller than its viewport and the
+    // last card really reaches the end of the scroll.
+    state.mobile = true;
     let mut r = rt(state);
     r.update(|_, tx| tx.scroll_to_bottom_instant("settings/body"));
     r.frame(0.0);
     settle(&mut r);
-    let [_, body_y, _, body_h] = r.presented("settings/body").unwrap().0;
-    let [_, card_y, _, card_h] = r.presented("settings/card/backup").unwrap().0;
-    let gap = body_y + body_h - (card_y + card_h);
+    let [_, card_y, _, card_h] = r.presented("settings/card/local-data").unwrap().0;
+    let [_, nav_y, _, _] = r.presented("bottom-nav").unwrap().0;
+    let gap = nav_y - (card_y + card_h);
     assert!(
-        gap >= crate::ui::BODY_GAP,
-        "last card is {gap:.1}pt from the bottom nav; expected visible breathing room"
+        (gap - crate::ui::BODY_GAP).abs() < 0.5,
+        "last card is {gap:.1}pt from the bottom nav; expected one {:.0}pt inset",
+        crate::ui::BODY_GAP
     );
     let _ = std::fs::remove_dir_all(dir);
 }

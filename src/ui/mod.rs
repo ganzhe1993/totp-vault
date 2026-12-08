@@ -113,8 +113,10 @@ fn body_with(key: &str, children: Vec<El>, pad: f32, padding_top: f32, gap: f32)
 
 fn with_bottom_space(children: impl IntoIterator<Item = El>, gap: f32) -> Vec<El> {
     // A scroll viewport's bottom padding is not part of its scrollable extent:
-    // scrolled to the end, the last card would sit flush against the bottom bar.
+    // scrolled to the end, the last card would sit flush against the footer below it.
     // Put the breathing room in the content instead, where scrolling cannot eat it.
+    // A page that ends in the bottom navigation does not need this: the bar carries an
+    // inset of its own and the viewport stops there (see `codes::nav`).
     let mut children: Vec<El> = children.into_iter().collect();
     children.push(el().key("body/bottom-space").w_full().h(gap).a11y_hidden());
     children
@@ -131,11 +133,13 @@ pub fn body(children: impl IntoIterator<Item = El>) -> El {
 }
 
 /// A page body that starts flush under a fixed header: the header already carries the
-/// gap below itself, so the body must not add a second one (the vault list).
+/// gap below itself, so the body must not add a second one (the vault list). The bottom
+/// navigation below it carries its own inset, so the list stops one inset above the bar
+/// exactly as it starts one inset below the search row.
 pub fn body_flush(children: impl IntoIterator<Item = El>) -> El {
     body_with(
         "body",
-        with_bottom_space(children, BODY_GAP),
+        children.into_iter().collect(),
         metrics::PAD,
         0.0,
         BODY_GAP,
@@ -147,7 +151,8 @@ pub fn body_flush(children: impl IntoIterator<Item = El>) -> El {
 /// sections under a transparent status band instead of clipping them at a dead strip.
 /// On desktop the inset is zero and the first section lands exactly where `body` puts it.
 pub fn status_body(s: &State, children: impl IntoIterator<Item = El>) -> El {
-    let mut children = with_bottom_space(children, BODY_GAP);
+    // Settings ends in the bottom navigation, which owns the inset itself.
+    let mut children: Vec<El> = children.into_iter().collect();
     // The first gap is part of the page's breathing room: the spacer only carries the
     // rest of the inset plus one PAD, minus the section gap that follows it.
     let inset = if s.mobile { s.phone_top_inset() } else { 0.0 };

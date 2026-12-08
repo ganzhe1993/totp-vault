@@ -56,6 +56,9 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         .key("bottom-nav")
         .w_full()
         .h(s.bottom_bar_h())
+        // One inset above the bar, the same one the search row keeps around the field:
+        // the scroll viewport stops here, so a card cut off by it never touches the bar.
+        .mt(metrics::PAD)
         .fill(t.surface)
         .border(1.0, t.line)
         .child(content)
