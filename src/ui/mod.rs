@@ -130,10 +130,11 @@ pub fn body(children: impl IntoIterator<Item = El>) -> El {
     )
 }
 
-/// A page body with its own side and top inset, for a list that sits closer to the
-/// window edge than the shared PAD (the vault list).
+/// A page body with its own side inset and no top padding, for a list that sits closer
+/// to the window edge than the shared PAD and whose fixed header already carries the
+/// gap below itself (the vault list).
 pub fn body_inset(pad: f32, children: impl IntoIterator<Item = El>) -> El {
-    body_with("body", with_bottom_space(children), pad, pad)
+    body_with("body", with_bottom_space(children), pad, 0.0)
 }
 
 /// The body of a page without a fixed header (Settings). The viewport reaches the top of

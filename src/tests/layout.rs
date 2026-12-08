@@ -19,6 +19,42 @@ fn codes_search_field_keeps_top_spacing() {
     assert!(y + h < PHONE_H - r.state.bottom_bar_h());
 }
 
+/// The vault list uses one inset for every gap around the search row: above the field,
+/// below it before the first card, and on both sides.
+#[test]
+fn codes_list_uses_one_inset_around_the_search_row() {
+    let r = rt(State::with_fixtures());
+    let pad = crate::theme::metrics::LIST_PAD;
+    let [field_x, field_y, field_w, field_h] = r.presented("codes/search-input").unwrap().0;
+    let [card_x, card_y, card_w, _] = r
+        .presented(&format!("code/{}", fixture_key(0)))
+        .expect("the first card")
+        .0;
+    assert_eq!(field_x, pad, "field starts one inset from the left edge");
+    let [scan_x, _, scan_w, _] = r.presented("codes/scan").expect("scan button").0;
+    assert_eq!(
+        field_x + field_w + 10.0,
+        scan_x,
+        "field and scan keep their 10 pt gap"
+    );
+    assert_eq!(
+        scan_x + scan_w,
+        PHONE_W - pad,
+        "scan button ends one inset in"
+    );
+    assert_eq!(card_x, pad, "card starts one inset from the left edge");
+    assert_eq!(
+        card_x + card_w,
+        PHONE_W - pad,
+        "card ends one inset from the right edge"
+    );
+    assert_eq!(
+        card_y - (field_y + field_h),
+        pad,
+        "the first card follows the field by exactly one inset"
+    );
+}
+
 #[test]
 fn window_titlebar_band_keeps_the_phone_content_below_it() {
     let (state, dir) = temp_fixture(Screen::Codes);
