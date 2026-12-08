@@ -122,10 +122,8 @@ fn titlebar(t: &AppTheme, insets: rune::ChromeInsets) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], t.line)
         .pl(insets.leading.max(16.0))
         .pr(insets.trailing.max(16.0))
-        .gap(metrics::n(4))
         .center_y()
         .window_drag()
-        .child(ui::icons::shield(14.0, t.brand))
         .child(
             text("TOTP Vault")
                 .key("window/titlebar/title")
