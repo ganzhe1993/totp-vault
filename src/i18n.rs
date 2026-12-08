@@ -261,6 +261,13 @@ pub(crate) mod pseudo {
 
 const EN: &[(&str, &str)] = &[
     ("about.body", "Offline-first TOTP authenticator. Data is encrypted locally; cloud sync is self-hosted — a Cloudflare API token with D1 Read/Write is all it takes: the database is created automatically, giving you cloud backup and multi-device sync."),
+    ("about.details", "Details"),
+    ("about.issues", "Report an issue"),
+    ("about.license", "License"),
+    ("about.links", "Links"),
+    ("about.open_failed", "Could not open the link"),
+    ("about.repository", "GitHub repository"),
+    ("about.version", "Version"),
     ("add.duplicate", "That secret is already added"),
     ("add.from_clipboard", "Read QR from the clipboard image"),
     ("add.from_file", "Choose an image file"),
@@ -487,6 +494,13 @@ const EN: &[(&str, &str)] = &[
 
 const ZH: &[(&str, &str)] = &[
     ("about.body", "离线优先的 TOTP 验证器。数据本地加密；云端同步自托管，只需一个具备 D1 Read/Write 权限的 Cloudflare API Token，即可自动创建数据库，实现云备份和多端同步。"),
+    ("about.details", "详情"),
+    ("about.issues", "问题反馈"),
+    ("about.license", "许可证"),
+    ("about.links", "链接"),
+    ("about.open_failed", "无法打开链接"),
+    ("about.repository", "GitHub 仓库"),
+    ("about.version", "版本"),
     ("add.duplicate", "该密钥已存在"),
     ("add.from_clipboard", "从剪贴板图片识别"),
     ("add.from_file", "选择图片文件"),

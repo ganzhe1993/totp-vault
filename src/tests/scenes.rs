@@ -28,3 +28,29 @@ fn about_copy_reads_as_a_lead_and_a_note() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The about page names the project's public home. The address the reader sees and the
+/// address the browser receives are the same row, and the press opens it instead of
+/// silently doing nothing.
+#[test]
+fn about_repository_row_opens_the_github_address() {
+    let (state, dir) = temp_fixture(Screen::About);
+    let mut r = rt(state);
+    let label = r
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("about/repository"))
+        .and_then(|e| e.label)
+        .expect("the repository row carries a label");
+    assert!(
+        label.contains("github.com/ganzhe1993/totp-vault"),
+        "the row says where it goes: {label}"
+    );
+    tap(&mut r, "about/repository");
+    assert_eq!(
+        r.take_url_requests(),
+        ["https://github.com/ganzhe1993/totp-vault"],
+        "the row opens the repository itself"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

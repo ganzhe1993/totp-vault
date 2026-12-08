@@ -6,6 +6,13 @@
 
 pub(crate) static DE: &[(&str, &str)] = &[
     ("about.body", "Offline-First-TOTP-Authenticator. Die Daten werden lokal verschlüsselt; die Cloud-Synchronisierung ist selbst gehostet – ein Cloudflare-API-Token mit D1 Read/Write genügt: Die Datenbank wird automatisch angelegt und ermöglicht Cloud-Backup und Multi-Device-Synchronisierung."),
+    ("about.details", "Details"),
+    ("about.issues", "Problem melden"),
+    ("about.license", "Lizenz"),
+    ("about.links", "Links"),
+    ("about.open_failed", "Link konnte nicht geöffnet werden"),
+    ("about.repository", "GitHub-Repository"),
+    ("about.version", "Version"),
     ("add.duplicate", "Dieses Geheimnis ist bereits vorhanden"),
     ("add.from_clipboard", "QR aus der Zwischenablage lesen"),
     ("add.from_file", "Bilddatei auswählen"),
@@ -232,6 +239,13 @@ pub(crate) static DE: &[(&str, &str)] = &[
 
 pub(crate) static EL: &[(&str, &str)] = &[
     ("about.body", "Αυθεντικοποίηση TOTP εκτός σύνδεσης. Τα δεδομένα κρυπτογραφούνται τοπικά· ο συγχρονισμός cloud είναι self-hosted – ένα Cloudflare API token με D1 Read/Write αρκεί: η βάση δεδομένων δημιουργείται αυτόματα, με cloud backup και συγχρονισμό μεταξύ συσκευών."),
+    ("about.details", "Λεπτομέρειες"),
+    ("about.issues", "Αναφορά προβλήματος"),
+    ("about.license", "Άδεια"),
+    ("about.links", "Σύνδεσμοι"),
+    ("about.open_failed", "Δεν ήταν δυνατό το άνοιγμα του συνδέσμου"),
+    ("about.repository", "Αποθετήριο GitHub"),
+    ("about.version", "Έκδοση"),
     ("add.duplicate", "Αυτό το μυστικό έχει ήδη προστεθεί"),
     ("add.from_clipboard", "Ανάγνωση QR από την εικόνα του προχείρου"),
     ("add.from_file", "Επιλογή αρχείου εικόνας"),
@@ -458,6 +472,13 @@ pub(crate) static EL: &[(&str, &str)] = &[
 
 pub(crate) static ES: &[(&str, &str)] = &[
     ("about.body", "Autenticador TOTP sin conexión. Los datos se cifran localmente; la sincronización en la nube es autoalojada: basta un token de API de Cloudflare con permisos D1 Read/Write; la base de datos se crea automáticamente, con copia de seguridad en la nube y sincronización entre dispositivos."),
+    ("about.details", "Detalles"),
+    ("about.issues", "Informar de un problema"),
+    ("about.license", "Licencia"),
+    ("about.links", "Enlaces"),
+    ("about.open_failed", "No se pudo abrir el enlace"),
+    ("about.repository", "Repositorio de GitHub"),
+    ("about.version", "Versión"),
     ("add.duplicate", "Ese secreto ya está añadido"),
     ("add.from_clipboard", "Leer QR de la imagen del portapapeles"),
     ("add.from_file", "Elegir un archivo de imagen"),
@@ -684,6 +705,13 @@ pub(crate) static ES: &[(&str, &str)] = &[
 
 pub(crate) static FR: &[(&str, &str)] = &[
     ("about.body", "Authentificateur TOTP hors ligne. Les données sont chiffrées localement ; la synchronisation cloud est auto-hébergée : un jeton d’API Cloudflare avec les droits D1 Read/Write suffit — la base de données est créée automatiquement, pour une sauvegarde cloud et une synchronisation multi-appareils."),
+    ("about.details", "Détails"),
+    ("about.issues", "Signaler un problème"),
+    ("about.license", "Licence"),
+    ("about.links", "Liens"),
+    ("about.open_failed", "Impossible d’ouvrir le lien"),
+    ("about.repository", "Dépôt GitHub"),
+    ("about.version", "Version"),
     ("add.duplicate", "Ce secret est déjà ajouté"),
     ("add.from_clipboard", "Lire le QR depuis l'image du presse-papiers"),
     ("add.from_file", "Choisir un fichier image"),
@@ -910,6 +938,13 @@ pub(crate) static FR: &[(&str, &str)] = &[
 
 pub(crate) static IT: &[(&str, &str)] = &[
     ("about.body", "Autenticatore TOTP offline-first. I dati vengono crittografati localmente; la sincronizzazione cloud è self-hosted: basta un token API Cloudflare con permessi D1 Read/Write — il database viene creato automaticamente, con backup cloud e sincronizzazione multi-dispositivo."),
+    ("about.details", "Dettagli"),
+    ("about.issues", "Segnala un problema"),
+    ("about.license", "Licenza"),
+    ("about.links", "Link"),
+    ("about.open_failed", "Impossibile aprire il link"),
+    ("about.repository", "Repository GitHub"),
+    ("about.version", "Versione"),
     ("add.duplicate", "Questo segreto è già presente"),
     ("add.from_clipboard", "Leggi il QR dall'immagine negli appunti"),
     ("add.from_file", "Scegli un file immagine"),
@@ -1138,6 +1173,13 @@ pub(crate) static IT: &[(&str, &str)] = &[
 /// Latin; "gate" is the app-unlock setting; a QR screenshot is a "frame".
 pub(crate) static HI: &[(&str, &str)] = &[
     ("about.body", "ऑफ़लाइन-प्रथम TOTP प्रमाणक। डेटा स्थानीय रूप से एन्क्रिप्टेड है; क्लाउड सिंक स्व-होस्टेड है — D1 Read/Write वाला Cloudflare API टोकन ही काफ़ी है: डेटाबेस अपने आप बन जाता है, जिससे आपको क्लाउड बैकअप और बहु-डिवाइस सिंक मिलता है।"),
+    ("about.details", "विवरण"),
+    ("about.issues", "समस्या की रिपोर्ट करें"),
+    ("about.license", "लाइसेंस"),
+    ("about.links", "लिंक"),
+    ("about.open_failed", "लिंक नहीं खोला जा सका"),
+    ("about.repository", "GitHub रिपॉज़िटरी"),
+    ("about.version", "संस्करण"),
     ("add.duplicate", "वह सीक्रेट पहले से जोड़ा हुआ है"),
     ("add.from_clipboard", "क्लिपबोर्ड छवि से QR पढ़ें"),
     ("add.from_file", "छवि फ़ाइल चुनें"),
@@ -1366,6 +1408,13 @@ pub(crate) static HI: &[(&str, &str)] = &[
 /// catalogue and reviewed for terms: 帳號, 設定, 金鑰, 資料庫, 匯入/匯出, 移轉.
 pub(crate) static ZHT: &[(&str, &str)] = &[
     ("about.body", "離線優先的 TOTP 驗證器。資料在本機加密；雲端同步自行架設，只需一個具備 D1 Read/Write 權限的 Cloudflare API Token，即可自動建立資料庫，實現雲備份和多裝置同步。"),
+    ("about.details", "詳細"),
+    ("about.issues", "問題回報"),
+    ("about.license", "授權條款"),
+    ("about.links", "連結"),
+    ("about.open_failed", "無法開啟連結"),
+    ("about.repository", "GitHub 儲存庫"),
+    ("about.version", "版本"),
     ("add.duplicate", "該金鑰已存在"),
     ("add.from_clipboard", "從剪貼簿圖片辨識"),
     ("add.from_file", "選擇圖片檔案"),
