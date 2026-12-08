@@ -10,8 +10,8 @@
 #
 # Toolchain (one time):
 #   rustup target add x86_64-linux-android aarch64-linux-android
-#   # JDK 21, the Kotlin compiler (kotlinc) and Python 3 must be on PATH;
-#   # set PYTHON / KOTLINC to override. Windows: run this from Git Bash.
+#   # JDK 21 and the Kotlin compiler (kotlinc) must be on PATH; set KOTLINC
+#   # to override. Windows: run this from Git Bash.
 #   export ANDROID_HOME=$HOME/Android/Sdk
 #   sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
 #              "ndk;27.2.12479018" "emulator" "system-images;android-35;google_apis;x86_64"
@@ -115,18 +115,6 @@ if [ -z "$ADB" ]; then
   exit 1
 fi
 
-# The script only needs the standard library (json), not a virtualenv. Windows
-# also has the Microsoft Store `python3` alias, which is not a Python at all:
-# probe it instead of trusting the name.
-PYTHON="${PYTHON:-$(command -v python3 || true)}"
-if [ -z "$PYTHON" ] || ! "$PYTHON" -c 'import sys' >/dev/null 2>&1; then
-  PYTHON="$(command -v python || true)"
-fi
-if [ -z "$PYTHON" ] || ! "$PYTHON" -c 'import sys' >/dev/null 2>&1; then
-  echo "Python 3 not found (install Python 3 or set PYTHON)" >&2
-  exit 1
-fi
-
 NDK_BIN="$NDK/toolchains/llvm/prebuilt/$PREBUILT/bin"
 if [ "$PREBUILT" = "windows-x86_64" ]; then
   # The Windows NDK ships <target><api>-clang.cmd next to an extensionless MSYS
@@ -150,24 +138,21 @@ export "RANLIB_${TARGET_ENV}=$RANLIB_PATH"
 export "CARGO_TARGET_${TARGET_UPPER}_LINKER=$CC_PATH"
 
 # The Kotlin host is Rune's, not copied into this repo: it is the same Activity/View the
-# Rune examples ship. Rune is a path dependency on ../rune, so `cargo metadata` reports that
-# checkout directly; RUNE_DIR still overrides it for a temporary experiment.
-if [ -n "${RUNE_DIR:-}" ]; then
-  RUNE_CRATE="$RUNE_DIR/crates/rune"
-else
-  RUNE_CRATE="$(cargo metadata --format-version 1 --manifest-path "$ROOT/Cargo.toml" \
-    | "$PYTHON" -c 'import json,os,sys
-for p in json.load(sys.stdin)["packages"]:
-    if p["name"] == "rune":
-        print(os.path.dirname(p["manifest_path"]))
-        break')"
-fi
+# Rune examples ship. Rune is a path dependency on the sibling checkout ../rune, which is the
+# whole pin; RUNE_DIR overrides it for a temporary experiment.
+RUNE_CRATE="${RUNE_DIR:-$ROOT/../rune}/crates/rune"
 # Git Bash reports the Windows path (D:\web\rune\...); the tests below want the MSYS form.
 case "${RUNE_CRATE:-}" in
   ?:*) command -v cygpath >/dev/null 2>&1 && RUNE_CRATE="$(cygpath -u "$RUNE_CRATE")" ;;
 esac
 if [ -z "${RUNE_CRATE:-}" ] || [ ! -d "$RUNE_CRATE/android/src/main/java/dev/rune" ]; then
   echo "Rune Kotlin host not found under ${RUNE_CRATE:-<unresolved>} (is ../rune checked out?)" >&2
+  exit 1
+fi
+
+JAR="${JAR:-$(command -v jar || true)}"
+if [ -z "$JAR" ]; then
+  echo "jar not found (JDK 21 must be on PATH)" >&2
   exit 1
 fi
 
@@ -197,8 +182,11 @@ echo "Building $PKG ($TARGET, $PROFILE)..."
 cargo build --manifest-path "$ROOT/Cargo.toml" --target "$TARGET" -p "$PKG" --lib "${CARGO_PROFILE_ARGS[@]}"
 
 # Respect a redirected CARGO_TARGET_DIR instead of assuming ./target.
-TARGET_DIR="$(cargo metadata --format-version 1 --no-deps --manifest-path "$ROOT/Cargo.toml" \
-  | "$PYTHON" -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+case "${CARGO_TARGET_DIR:-}" in
+  "") TARGET_DIR="$ROOT/target" ;;
+  /*|?:[/\\]*) TARGET_DIR="$CARGO_TARGET_DIR" ;;
+  *) TARGET_DIR="$ROOT/$CARGO_TARGET_DIR" ;;
+esac
 SO_PATH="$TARGET_DIR/$TARGET/$PROFILE/lib${LIB_STEM}.so"
 if [ ! -f "$SO_PATH" ]; then
   echo "expected shared library not found: $SO_PATH" >&2
@@ -241,23 +229,10 @@ fi
 cp "$OUT/dex/classes.dex" "$OUT/apk/classes.dex"
 cp "$SO_PATH" "$OUT/apk/lib/$ABI/lib${LIB_STEM}.so"
 
-# `zip` exists on Linux/macOS; a plain Windows install usually has none. Python's
-# zipfile appends without rewriting the aapt2-produced entries, which matters for
-# resources.arsc.
-if command -v zip >/dev/null 2>&1; then
-  (cd "$OUT/apk" && zip -q -r "$OUT/unaligned.apk" classes.dex "lib/$ABI/lib${LIB_STEM}.so")
-else
-  "$PYTHON" - "$OUT/unaligned.apk" "$OUT/apk" classes.dex "lib/$ABI/lib${LIB_STEM}.so" <<'PY'
-import os
-import sys
-import zipfile
-
-apk, root = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as archive:
-    for name in sys.argv[3:]:
-        archive.write(os.path.join(root, name), name)
-PY
-fi
+# The JDK's `jar` updates the aapt2 archive in place and keeps every existing
+# entry's compression, so resources.arsc stays stored; `zip` is absent from a plain
+# Windows install and the JDK is already required (kotlinc, keytool).
+( cd "$OUT/apk" && "$JAR" uf ../unaligned.apk classes.dex "lib/$ABI/lib${LIB_STEM}.so" )
 
 "$ZIPALIGN" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 

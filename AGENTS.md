@@ -7,6 +7,19 @@ app.
 `README.md` says what the app does, `ARCHITECTURE.md` maps the modules, `SECURITY.md` is the
 security boundary and the source of the invariants below; keep all three in sync with the code.
 
+## Languages
+
+- Rust is the only language for code that ships: `src/`, `crates/*`, `build.rs`, and any tool that
+  outgrows a shell.
+- Everything else is a platform script — `*.sh`, `*.command`, `*.cmd`, `*.ps1` — driving the Rust
+  toolchain and the platform tools the build already requires (Android: JDK, kotlinc, SDK/NDK).
+- Nothing else, ever: no Python, Node, Ruby, Perl or any other interpreter — not as a repo file,
+  not as an inline `python3 -c` / `node -e` inside a script, and not as a build or release
+  dependency. A file in another language is a defect to port, not a precedent.
+- A script that needs JSON, an archive or another library task uses what is already there
+  (`cargo metadata`, the JDK's `jar`, `tar`, the shell) or moves the logic into Rust under
+  `crates/`: a stdlib that made it a three-line job is not a reason to add a language.
+
 ## Commands
 
 ```sh
@@ -49,8 +62,7 @@ src/android_jni.rs  audited `unsafe`: JNI_OnLoad -> VM/Application -> ndk-contex
 src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthentication)
 src/camera.rs      camera capture; iOS AVFoundation bridge (audited `unsafe`, objc2)
 android/       AndroidManifest.xml for the cdylib build
-scripts/       launchers, build/install and reset scripts (.sh / .command),
-               plus package_release.py (build dirs -> release assets);
+scripts/       launchers, build/install and reset scripts (.sh / .command / .cmd / .ps1);
                安卓-启动.sh builds + installs the APK (no Gradle)
 ```
 

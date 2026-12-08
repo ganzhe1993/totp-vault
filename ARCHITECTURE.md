@@ -27,7 +27,7 @@ src/android_jni.rs Android 入口：JNI_OnLoad 把 JavaVM / Application 交给 R
 src/ios_host.rs  iOS 入口：scene 生命周期的 UIKit 外壳，经 rune::ios::view_app 挂载视图（审计过的 unsafe）
 
 android/         AndroidManifest.xml（cdylib 构建）
-scripts/         启动 / 构建 / 安装 / 重置脚本（.sh / .command / .cmd）与 package_release.py
+scripts/         启动 / 构建 / 安装 / 重置脚本（.sh / .command / .cmd / .ps1）
 crates/totp      RFC 6238 + otpauth URI
 crates/qrimg     QR 解码（decode_bytes 图片 / decode_rgba 摄像头帧）
 crates/vault     v2 文件 + 明文账号转移格式

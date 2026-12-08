@@ -10,7 +10,7 @@
 #   ./scripts/编译为安卓版本.sh --abi arm64-v8a --release
 #
 # The signed APK lands in target/android/totp-vault/<abi>/. Toolchain: JDK 21,
-# kotlinc, Python 3 and the Android SDK/NDK (see 安卓-启动.sh).
+# kotlinc and the Android SDK/NDK (see 安卓-启动.sh).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
