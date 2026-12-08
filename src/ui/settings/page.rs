@@ -32,9 +32,9 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 .key("settings/lock-row")
                 .w_full()
                 .min_h(46.0)
-                .gap(10.0)
+                .gap(metrics::n(5))
                 .center_y()
-                .px(2.0)
+                .px(metrics::n(1))
                 .child(
                     text(i18n::t("settings.lock"))
                         .font(BODY)
@@ -82,9 +82,9 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
                 .key("settings/gate")
                 .w_full()
                 .min_h(46.0)
-                .gap(10.0)
+                .gap(metrics::n(5))
                 .center_y()
-                .px(2.0)
+                .px(metrics::n(1))
                 .child(
                     text(i18n::t("settings.gate"))
                         .font(BODY)
@@ -100,14 +100,14 @@ pub fn settings(s: &State, t: &AppTheme, k: &Kit, layer: &mut Vec<El>) -> El {
             .key("settings/lang-picker")
             .role("radiogroup")
             .w_full()
-            .gap(8.0)
+            .gap(metrics::n(4))
             .child(lang_system_button(t, !s.prefs.locale_manual));
         let mut base = 0usize;
         for chunk in i18n::NAMES.chunks(3) {
             let mut line = row()
                 .key(format!("settings/lang-row/{base}"))
                 .w_full()
-                .gap(8.0);
+                .gap(metrics::n(4));
             for (i, name) in chunk.iter().enumerate() {
                 line = line.child(lang_button(
                     t,

@@ -9,14 +9,14 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         };
         let mut items = vec![col()
             .w_full()
-            .gap(8.0)
-            .padding(14.0)
+            .gap(metrics::n(4))
+            .padding(metrics::n(7))
             .radius(16.0)
             .fill(t.brand_soft)
             .child(
                 row()
                     .w_full()
-                    .gap(8.0)
+                    .gap(metrics::n(4))
                     .child(icons::check(18.0, t.brand))
                     .child(text(i18n::t("cloud.on")).font(ui::HEADING).color(t.text)),
             )];
@@ -42,7 +42,7 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
         items.push(
             row()
                 .w_full()
-                .gap(10.0)
+                .gap(metrics::n(5))
                 .child(
                     ui::secondary(
                         t,
@@ -95,8 +95,8 @@ pub fn cloud(s: &State, t: &AppTheme, k: &Kit) -> El {
     let mut items = vec![
         col()
             .w_full()
-            .gap(10.0)
-            .padding(4.0)
+            .gap(metrics::n(5))
+            .padding(metrics::n(2))
             .child(icons::cloud(32.0, t.brand))
             .child(text(i18n::t("cloud.note")).font(BODY).color(t.muted).wrap()),
         token,
@@ -141,15 +141,15 @@ fn progress_card(s: &State, t: &AppTheme) -> El {
         .role("status")
         .label(label.clone())
         .w_full()
-        .gap(6.0)
-        .padding(12.0)
+        .gap(metrics::n(3))
+        .padding(metrics::n(6))
         .radius(12.0)
         .fill(t.brand_soft)
         .child(
             row()
                 .key("cloud/progress/stage")
                 .w_full()
-                .gap(8.0)
+                .gap(metrics::n(4))
                 .center_y()
                 .child(el().size(8.0, 8.0).radius(4.0).fill(t.brand))
                 .child(

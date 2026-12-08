@@ -41,7 +41,7 @@ pub fn header(s: &State, t: &AppTheme, title: impl Into<String>, trailing: Optio
         .w_full()
         .h_full()
         .center_y()
-        .gap(6.0)
+        .gap(metrics::n(3))
         .px(metrics::PAD)
         .offset(0.0, s.top_content_y());
     if s.screen.has_back() {
@@ -93,7 +93,7 @@ where
 
 /// The gap between a page's sections, shared by `body` and `status_body` so their
 /// top spacing stays the same. It matches `metrics::PAD` so a page reads as one grid.
-pub(crate) const BODY_GAP: f32 = 10.0;
+pub(crate) const BODY_GAP: f32 = metrics::PAD;
 
 fn body_with(key: &str, children: Vec<El>, pad: f32, padding_top: f32, gap: f32) -> El {
     col()
@@ -186,18 +186,18 @@ pub fn footer(children: impl IntoIterator<Item = El>) -> El {
     col()
         .key("footer")
         .w_full()
-        .gap(8.0)
+        .gap(metrics::n(4))
         .px(metrics::PAD)
-        .pb(70.0)
-        .pt(8.0)
+        .pb(metrics::n(35))
+        .pt(metrics::n(4))
         .children(children)
 }
 
 pub fn card(t: &AppTheme) -> El {
     col()
         .w_full()
-        .gap(10.0)
-        .padding(16.0)
+        .gap(metrics::n(5))
+        .padding(metrics::n(8))
         .radius(metrics::CARD_RADIUS)
         .fill(t.surface)
         .border(1.0, t.line)
@@ -304,7 +304,7 @@ where
     F: Fn(&mut State, &mut rune::Tx) + 'static,
 {
     let label = label.into();
-    let mut content = row().gap(8.0).center_y();
+    let mut content = row().gap(metrics::n(4)).center_y();
     if let Some(icon) = icon {
         content = content.child(icon);
     }
@@ -381,7 +381,7 @@ where
     F: Fn(&mut State) + 'static,
 {
     let title = title.into();
-    let mut right = row().gap(6.0).center_y();
+    let mut right = row().gap(metrics::n(3)).center_y();
     if let Some(value) = value {
         right = right.child(text(value).font(CAPTION).color(t.muted).truncate());
     }
@@ -393,10 +393,10 @@ where
         .focusable(true)
         .w_full()
         .min_h(46.0)
-        .gap(10.0)
+        .gap(metrics::n(5))
         .center_y()
         .radius(10.0)
-        .px(2.0)
+        .px(metrics::n(1))
         .hover(t.surface_2)
         .press(t.line)
         .motion(motion::SNAPPY)
@@ -437,8 +437,8 @@ pub fn labelled(k: &Kit, label: impl Into<String>, control: El) -> El {
 pub fn status(t: &AppTheme, message: impl Into<String>) -> El {
     row()
         .w_full()
-        .gap(8.0)
-        .padding(12.0)
+        .gap(metrics::n(4))
+        .padding(metrics::n(6))
         .radius(12.0)
         .fill(t.surface)
         .border(1.0, t.line)
@@ -455,8 +455,8 @@ pub fn status(t: &AppTheme, message: impl Into<String>) -> El {
 pub fn notice(t: &AppTheme, message: impl Into<String>) -> El {
     row()
         .w_full()
-        .gap(8.0)
-        .padding(12.0)
+        .gap(metrics::n(4))
+        .padding(metrics::n(6))
         .radius(12.0)
         .fill(t.warn_soft)
         .child(
@@ -493,8 +493,8 @@ pub fn sync_notices(s: &State, t: &AppTheme) -> Vec<El> {
 pub fn empty(t: &AppTheme, glyph: El, title: impl Into<String>, body: impl Into<String>) -> El {
     col()
         .w_full()
-        .gap(10.0)
-        .padding(28.0)
+        .gap(metrics::n(5))
+        .padding(metrics::n(14))
         .items_center()
         .child(
             el().size(58.0, 58.0)
@@ -526,8 +526,8 @@ pub fn toast(t: &AppTheme, message: &str, undo: bool) -> El {
         .label(message.to_string())
         .h(40.0)
         .max_w(340.0)
-        .px(14.0)
-        .gap(10.0)
+        .px(metrics::n(7))
+        .gap(metrics::n(5))
         .radius(20.0)
         .center()
         .fill(if t.dark { t.surface_2 } else { t.text })
@@ -546,8 +546,8 @@ pub fn toast(t: &AppTheme, message: &str, undo: bool) -> El {
                 .role("button")
                 .label(crate::i18n::t("undo.action"))
                 .focusable(true)
-                .px(8.0)
-                .py(4.0)
+                .px(metrics::n(4))
+                .py(metrics::n(2))
                 .radius(10.0)
                 .fill(t.brand)
                 .on_press_tx(|s: &mut State, tx: &mut rune::Tx| {
@@ -595,9 +595,9 @@ where
             col()
                 .key("sheet/panel")
                 .w(vw * 0.9)
-                .gap(12.0)
-                .padding(20.0)
-                .pb(24.0)
+                .gap(metrics::n(6))
+                .padding(metrics::n(10))
+                .pb(metrics::n(12))
                 .radius(24.0)
                 .fill(t.surface)
                 .border(1.0, t.line)

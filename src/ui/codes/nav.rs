@@ -7,7 +7,7 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         .w_full()
         .h_full()
         .px(metrics::PAD)
-        .gap(10.0)
+        .gap(metrics::n(5))
         .center_y()
         .offset(0.0, s.bottom_content_y());
     content = content.child(nav_item(

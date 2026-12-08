@@ -8,8 +8,8 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
     let mut items: Vec<El> = vec![
         col()
             .w_full()
-            .gap(8.0)
-            .padding(4.0)
+            .gap(metrics::n(4))
+            .padding(metrics::n(2))
             .child(icons::qr(30.0, t.brand))
             .child(
                 text(i18n::t("google.title"))
@@ -41,8 +41,8 @@ pub fn import_google(s: &State, t: &AppTheme, _k: &Kit) -> El {
         let mut card = col()
             .key("google/preview")
             .w_full()
-            .gap(8.0)
-            .padding(14.0)
+            .gap(metrics::n(4))
+            .padding(metrics::n(7))
             .radius(14.0)
             .fill(t.surface)
             .border(1.0, t.line)
@@ -113,8 +113,8 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
     let mut items: Vec<El> = vec![
         col()
             .w_full()
-            .gap(8.0)
-            .padding(4.0)
+            .gap(metrics::n(4))
+            .padding(metrics::n(2))
             .child(icons::qr(30.0, t.brand))
             .child(
                 text(i18n::t("transfer.title"))
@@ -146,8 +146,8 @@ pub fn import_transfer(s: &State, t: &AppTheme) -> El {
         let mut card = col()
             .key("transfer/preview")
             .w_full()
-            .gap(8.0)
-            .padding(14.0)
+            .gap(metrics::n(4))
+            .padding(metrics::n(7))
             .radius(14.0)
             .fill(t.surface)
             .border(1.0, t.line)

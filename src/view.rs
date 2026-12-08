@@ -4,7 +4,7 @@ use rune::{col, row, text, Cx, El};
 
 use crate::i18n;
 use crate::model::{Screen, State, ThemeChoice, PHONE_W};
-use crate::theme::{self, AppTheme};
+use crate::theme::{self, metrics, AppTheme};
 use crate::ui;
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
@@ -122,7 +122,7 @@ fn titlebar(t: &AppTheme, insets: rune::ChromeInsets) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], t.line)
         .pl(insets.leading.max(16.0))
         .pr(insets.trailing.max(16.0))
-        .gap(8.0)
+        .gap(metrics::n(4))
         .center_y()
         .window_drag()
         .child(ui::icons::shield(14.0, t.brand))
@@ -142,7 +142,7 @@ fn toast_layer(t: &AppTheme, message: &str, undo: bool) -> El {
         .h_full()
         .justify_end()
         .items_center()
-        .pb(96.0)
+        .pb(metrics::n(48))
         .a11y_hidden()
         .child(ui::toast(t, message, undo))
 }

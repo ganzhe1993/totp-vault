@@ -141,6 +141,9 @@ targets. Desktop is not the default assumption.
   and `checked`/`expanded`/`value` state.
 - Handlers (`.on_press`, `.on_drag`, `.on_key`) mutate state; work belongs there, not in `view`.
 - Use `tok::theme(dark)`, `tok::accent(..)`, `type_::*`, `motion::*`; no raw colours/durations.
+- Spacing is `metrics::n(steps)`, a 2 pt grid: `metrics::UNIT` rescales every gap, `metrics::PAD`
+  is the page inset and `ui::BODY_GAP` the gap between sections. No raw point gap or padding;
+  widths, heights and radii stay in points.
 
 ## Hard rules for this app
 

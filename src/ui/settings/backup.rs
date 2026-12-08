@@ -10,8 +10,8 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
     // Branch 1: another installation of this app. Each symbol carries complete records.
     let mut same = ui::card(t)
         .key("backup/same")
-        // 14 pt keeps the card padding off the full-width symbol.
-        .padding(14.0)
+        // A tighter card padding keeps the frame off the full-width symbol.
+        .padding(metrics::n(7))
         .child(
             text(i18n::t("backup.same_title"))
                 .font(HEADING)
@@ -55,7 +55,7 @@ pub fn backup(s: &State, t: &AppTheme) -> El {
     // Branch 2: Google Authenticator-compatible migration codes.
     let mut google = ui::card(t)
         .key("backup/google-method")
-        .padding(14.0)
+        .padding(metrics::n(7))
         .child(
             text(i18n::t("backup.google_title"))
                 .font(HEADING)
@@ -120,52 +120,56 @@ fn transfer_card(s: &State, t: &AppTheme) -> El {
         .qr_drag
         .filter(|d| d.key == "backup/qr")
         .map_or(0.0, |d| d.dx);
-    let mut card = col().key("backup/transfer").w_full().gap(10.0).child(
-        row().w_full().justify_center().child(
-            // QR needs an absolute white background and black modules for scanner
-            // contrast; this is a functional requirement of the symbol, not decoration.
-            el().key("backup/qr")
-                .role("img")
-                .label(i18n::t("backup.qr_label"))
-                // Batches differ in payload size, so their natural bitmaps differ; one
-                // square the width of the card's other children keeps every page (and the
-                // pager under it) in the same place while the user flips through them.
-                .w_full()
-                .aspect_ratio(1.0)
-                .radius(8.0)
-                .fill(Color::WHITE)
-                .pixels(px)
-                .image_filter(ImageFilter::Nearest)
-                .offset(dx, 0.0)
-                .touch_drag_axis(true)
-                .on_drag(
-                    |s: &mut State, d: &mut Drag, _tx: &mut rune::Tx| match d.phase {
-                        Phase::Down => {
-                            d.data = 0.0;
-                            s.transfer.qr_drag = Some(QrDrag {
-                                key: "backup/qr",
-                                dx: 0.0,
-                            });
-                        }
-                        Phase::Move => {
-                            s.transfer.qr_drag = Some(QrDrag {
-                                key: "backup/qr",
-                                dx: d.data + d.dx,
-                            });
-                        }
-                        Phase::Up => {
-                            let dx = if d.cancelled() { 0.0 } else { d.data + d.dx };
-                            if dx <= -40.0 {
-                                s.step_transfer_qr(1);
-                            } else if dx >= 40.0 {
-                                s.step_transfer_qr(-1);
+    let mut card = col()
+        .key("backup/transfer")
+        .w_full()
+        .gap(metrics::n(5))
+        .child(
+            row().w_full().justify_center().child(
+                // QR needs an absolute white background and black modules for scanner
+                // contrast; this is a functional requirement of the symbol, not decoration.
+                el().key("backup/qr")
+                    .role("img")
+                    .label(i18n::t("backup.qr_label"))
+                    // Batches differ in payload size, so their natural bitmaps differ; one
+                    // square the width of the card's other children keeps every page (and the
+                    // pager under it) in the same place while the user flips through them.
+                    .w_full()
+                    .aspect_ratio(1.0)
+                    .radius(8.0)
+                    .fill(Color::WHITE)
+                    .pixels(px)
+                    .image_filter(ImageFilter::Nearest)
+                    .offset(dx, 0.0)
+                    .touch_drag_axis(true)
+                    .on_drag(
+                        |s: &mut State, d: &mut Drag, _tx: &mut rune::Tx| match d.phase {
+                            Phase::Down => {
+                                d.data = 0.0;
+                                s.transfer.qr_drag = Some(QrDrag {
+                                    key: "backup/qr",
+                                    dx: 0.0,
+                                });
                             }
-                            s.transfer.qr_drag = None;
-                        }
-                    },
-                ),
-        ),
-    );
+                            Phase::Move => {
+                                s.transfer.qr_drag = Some(QrDrag {
+                                    key: "backup/qr",
+                                    dx: d.data + d.dx,
+                                });
+                            }
+                            Phase::Up => {
+                                let dx = if d.cancelled() { 0.0 } else { d.data + d.dx };
+                                if dx <= -40.0 {
+                                    s.step_transfer_qr(1);
+                                } else if dx >= 40.0 {
+                                    s.step_transfer_qr(-1);
+                                }
+                                s.transfer.qr_drag = None;
+                            }
+                        },
+                    ),
+            ),
+        );
     if s.transfer.qr_frames.len() > 1 {
         card = card.child(qr_nav_row(
             t,
@@ -206,48 +210,52 @@ fn google_card(s: &State, t: &AppTheme) -> El {
         .qr_drag
         .filter(|d| d.key == "backup/google-qr")
         .map_or(0.0, |d| d.dx);
-    let mut card = col().key("backup/google").w_full().gap(10.0).child(
-        row().w_full().justify_center().child(
-            el().key("backup/google-qr")
-                .role("img")
-                .label(i18n::t("backup.qr_label"))
-                // Same card-width square as the app transfer, for the same reason.
-                .w_full()
-                .aspect_ratio(1.0)
-                .radius(8.0)
-                .fill(Color::WHITE)
-                .pixels(px)
-                .image_filter(ImageFilter::Nearest)
-                .offset(dx, 0.0)
-                .touch_drag_axis(true)
-                .on_drag(
-                    |s: &mut State, d: &mut Drag, _tx: &mut rune::Tx| match d.phase {
-                        Phase::Down => {
-                            d.data = 0.0;
-                            s.transfer.qr_drag = Some(QrDrag {
-                                key: "backup/google-qr",
-                                dx: 0.0,
-                            });
-                        }
-                        Phase::Move => {
-                            s.transfer.qr_drag = Some(QrDrag {
-                                key: "backup/google-qr",
-                                dx: d.data + d.dx,
-                            });
-                        }
-                        Phase::Up => {
-                            let dx = if d.cancelled() { 0.0 } else { d.data + d.dx };
-                            if dx <= -40.0 {
-                                s.step_google_export_qr(1);
-                            } else if dx >= 40.0 {
-                                s.step_google_export_qr(-1);
+    let mut card = col()
+        .key("backup/google")
+        .w_full()
+        .gap(metrics::n(5))
+        .child(
+            row().w_full().justify_center().child(
+                el().key("backup/google-qr")
+                    .role("img")
+                    .label(i18n::t("backup.qr_label"))
+                    // Same card-width square as the app transfer, for the same reason.
+                    .w_full()
+                    .aspect_ratio(1.0)
+                    .radius(8.0)
+                    .fill(Color::WHITE)
+                    .pixels(px)
+                    .image_filter(ImageFilter::Nearest)
+                    .offset(dx, 0.0)
+                    .touch_drag_axis(true)
+                    .on_drag(
+                        |s: &mut State, d: &mut Drag, _tx: &mut rune::Tx| match d.phase {
+                            Phase::Down => {
+                                d.data = 0.0;
+                                s.transfer.qr_drag = Some(QrDrag {
+                                    key: "backup/google-qr",
+                                    dx: 0.0,
+                                });
                             }
-                            s.transfer.qr_drag = None;
-                        }
-                    },
-                ),
-        ),
-    );
+                            Phase::Move => {
+                                s.transfer.qr_drag = Some(QrDrag {
+                                    key: "backup/google-qr",
+                                    dx: d.data + d.dx,
+                                });
+                            }
+                            Phase::Up => {
+                                let dx = if d.cancelled() { 0.0 } else { d.data + d.dx };
+                                if dx <= -40.0 {
+                                    s.step_google_export_qr(1);
+                                } else if dx >= 40.0 {
+                                    s.step_google_export_qr(-1);
+                                }
+                                s.transfer.qr_drag = None;
+                            }
+                        },
+                    ),
+            ),
+        );
     if s.transfer.google_export.batches.len() > 1 {
         card = card.child(qr_nav_row(
             t,
@@ -289,7 +297,7 @@ fn qr_nav_row(
     row()
         .key(format!("{prefix}/qr-nav"))
         .w_full()
-        .gap(10.0)
+        .gap(metrics::n(5))
         .center()
         .child(qr_nav(t, "‹", &format!("{prefix}/qr-prev"), on_prev))
         .child(
@@ -308,7 +316,7 @@ fn qr_nav(t: &AppTheme, label: &str, key: &str, on: impl Fn(&mut State) + 'stati
         .label(label.to_string())
         .focusable(true)
         .h(38.0)
-        .px(14.0)
+        .px(metrics::n(7))
         .radius(10.0)
         .center()
         .fill(t.surface_2)

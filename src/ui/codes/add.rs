@@ -85,8 +85,8 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
     if !editing {
         let mut import = col()
             .w_full()
-            .gap(8.0)
-            .pt(8.0)
+            .gap(metrics::n(4))
+            .pt(metrics::n(4))
             .child(ui::section(t, i18n::t("add.import_section")));
         // Desktop only: a screenshot lands on the clipboard. On a phone the screenshot goes
         // to the photo library and "choose an image file" is the expected path, so this

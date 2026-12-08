@@ -108,9 +108,18 @@ pub fn kit(dark: bool) -> Kit {
 }
 
 pub mod metrics {
+    /// The spacing grid. Every gap and padding in the UI is `n` steps of it, so this one
+    /// value rescales the whole layout; sizes (widths, heights, radii) stay in points.
+    pub const UNIT: f32 = 2.0;
+
+    /// `steps` grid steps in points: `n(5)` is 10 pt at the default unit.
+    pub const fn n(steps: u16) -> f32 {
+        steps as f32 * UNIT
+    }
+
     /// The page inset: every screen keeps its content one uniform step from the window
     /// edge, and the gaps between its sections use the same step.
-    pub const PAD: f32 = 10.0;
+    pub const PAD: f32 = n(5);
     /// A text field's height, so a row that wraps one can size its spacing around it.
     pub const FIELD_H: f32 = 44.0;
     pub const CARD_RADIUS: f32 = 18.0;

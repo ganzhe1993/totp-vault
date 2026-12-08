@@ -10,7 +10,7 @@ use rune_kit::Kit;
 
 use crate::i18n;
 use crate::model::State;
-use crate::theme::AppTheme;
+use crate::theme::{metrics, AppTheme};
 use crate::ui::{self, icons, BODY, HEADING};
 
 fn badge(t: &AppTheme) -> El {
@@ -34,9 +34,9 @@ fn badge(t: &AppTheme) -> El {
 fn hero(t: &AppTheme, title: &'static str) -> El {
     col()
         .w_full()
-        .gap(6.0)
-        .pt(30.0)
-        .pb(16.0)
+        .gap(metrics::n(3))
+        .pt(metrics::n(15))
+        .pb(metrics::n(8))
         .items_center()
         .child(badge(t))
         .child(text(i18n::t(title)).font(HEADING).color(t.text))

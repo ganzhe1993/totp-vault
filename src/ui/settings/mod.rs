@@ -6,7 +6,7 @@ use rune_kit::{Kit, Select, SelectAppearance, Slider};
 
 use crate::i18n;
 use crate::model::{QrDrag, ScanTarget, Screen, State, SyncState, ThemeChoice};
-use crate::theme::AppTheme;
+use crate::theme::{metrics, AppTheme};
 use crate::ui::{self, icons, BODY, CAPTION, HEADING, LABEL, MONO};
 
 mod about;
@@ -45,7 +45,7 @@ where
     col()
         .key(key)
         .w_full()
-        .gap(8.0)
+        .gap(metrics::n(4))
         .child(
             text(label.to_string())
                 .font(BODY)
@@ -57,7 +57,7 @@ where
             row()
                 .key(format!("{key}/controls"))
                 .w_full()
-                .gap(8.0)
+                .gap(metrics::n(4))
                 .center_y()
                 .child(step_button(
                     t,
@@ -244,7 +244,7 @@ fn status_row(s: &State, t: &AppTheme) -> El {
         )
         .child(
             row()
-                .gap(6.0)
+                .gap(metrics::n(3))
                 .child(el().size(7.0, 7.0).radius(4.0).fill(color))
                 .child(text(i18n::t(s.sync_label())).font(CAPTION).color(color)),
         )

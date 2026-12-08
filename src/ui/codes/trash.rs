@@ -24,8 +24,8 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
             col()
                 .key(key.clone())
                 .w_full()
-                .gap(10.0)
-                .padding(14.0)
+                .gap(metrics::n(5))
+                .padding(metrics::n(7))
                 .radius(16.0)
                 .fill(t.surface)
                 .border(1.0, t.line)
@@ -43,7 +43,7 @@ pub fn trash(s: &State, t: &AppTheme, now: i64) -> El {
                 .child(
                     row()
                         .w_full()
-                        .gap(8.0)
+                        .gap(metrics::n(4))
                         .child(choice(
                             t,
                             i18n::t("trash.restore"),

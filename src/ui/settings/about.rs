@@ -4,7 +4,7 @@ pub fn about(s: &State, t: &AppTheme) -> El {
     // The copy is one pitch sentence followed by the details; drawing the pitch
     // as its own line keeps the page from reading as a single grey block.
     let (lead, detail) = lead_sentence(i18n::t("about.body"));
-    let mut blurb = col().w_full().gap(10.0).items_center().child(
+    let mut blurb = col().w_full().gap(metrics::n(5)).items_center().child(
         text(lead)
             .key("about/lead")
             .font(BODY)
@@ -32,8 +32,8 @@ pub fn about(s: &State, t: &AppTheme) -> El {
         ui::header(s, t, i18n::t("settings.about"), None),
         ui::body(vec![col()
             .w_full()
-            .gap(12.0)
-            .pt(20.0)
+            .gap(metrics::n(6))
+            .pt(metrics::n(10))
             .items_center()
             .child(icons::shield(44.0, t.brand))
             .child(text("TOTP Vault 1.0").font(ui::TITLE).color(t.text))
