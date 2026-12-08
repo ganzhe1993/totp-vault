@@ -20,6 +20,7 @@ rune dev                                  # hot-patch function bodies, rebuild o
 ./脚本工具/双端-启动.command                       # macOS window + iOS Simulator together; --watch rebuilds both
 ./脚本工具/编译为苹果手机版本.command --simulator  # iOS Simulator only (booted device, else first iPhone)
 ./脚本工具/编译为视窗版本.sh                       # Windows: build + open dist/Windows/totp-vault.exe
+.\脚本工具\视窗-启动.cmd                           # Windows: debug build + open the window (no Git Bash needed)
 cargo run                                 # normal run
 cargo check && cargo test                 # must pass before any handoff
 cargo run -- --list-scenes                # named states

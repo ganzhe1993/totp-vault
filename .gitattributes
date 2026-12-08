@@ -2,6 +2,9 @@
 # checkout hash the same. Binary assets are listed explicitly.
 * text=auto eol=lf
 
+# cmd.exe needs CRLF to read a batch file; LF-only .cmd files drift line by line.
+*.cmd text eol=crlf
+
 *.png binary
 *.ico binary
 *.icns binary
