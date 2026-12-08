@@ -38,13 +38,13 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
         search = search.trailing(clear);
     }
     // The title bar is gone: the top of this screen is the search field itself. The
-    // field keeps the list's own inset above and below it, and the row sizes itself
-    // around it so those two spaces stay equal.
+    // field keeps the page inset above and below it, and the row sizes itself around
+    // it so those two spaces stay equal.
     let head = row()
         .key("codes/search-bar")
         .w_full()
-        .px(metrics::LIST_PAD)
-        .py(metrics::LIST_PAD)
+        .px(metrics::PAD)
+        .py(metrics::PAD)
         .gap(10.0)
         .child(
             // The field fills what the scan button leaves; without the wrapper its
@@ -98,14 +98,7 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     for e in visible {
         items.push(card(s, t, k, e, now));
     }
-    ui::screen(
-        s,
-        "codes",
-        t,
-        head,
-        ui::body_inset(metrics::LIST_PAD, items),
-        Some(nav(s, t)),
-    )
+    ui::screen(s, "codes", t, head, ui::body_flush(items), Some(nav(s, t)))
 }
 
 fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {

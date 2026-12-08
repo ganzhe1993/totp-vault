@@ -6,7 +6,7 @@ pub fn nav(s: &State, t: &AppTheme) -> El {
         .key("bottom-nav/content")
         .w_full()
         .h_full()
-        .px(18.0)
+        .px(metrics::PAD)
         .gap(10.0)
         .center_y()
         .offset(0.0, s.bottom_content_y());

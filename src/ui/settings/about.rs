@@ -4,7 +4,7 @@ pub fn about(s: &State, t: &AppTheme) -> El {
     // The copy is one pitch sentence followed by the details; drawing the pitch
     // as its own line keeps the page from reading as a single grey block.
     let (lead, detail) = lead_sentence(i18n::t("about.body"));
-    let mut blurb = col().w_full().gap(10.0).items_center().px(4.0).child(
+    let mut blurb = col().w_full().gap(10.0).items_center().child(
         text(lead)
             .key("about/lead")
             .font(BODY)

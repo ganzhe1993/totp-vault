@@ -13,7 +13,7 @@ fn codes_search_field_keeps_top_spacing() {
     let r = rt(State::with_fixtures());
     let [_, y, _, h] = r.presented("codes/search-input").unwrap().0;
     assert!(
-        y >= crate::theme::metrics::LIST_PAD,
+        y >= crate::theme::metrics::PAD,
         "search field sits too close to the top edge: y={y}"
     );
     assert!(y + h < PHONE_H - r.state.bottom_bar_h());
@@ -24,7 +24,7 @@ fn codes_search_field_keeps_top_spacing() {
 #[test]
 fn codes_list_uses_one_inset_around_the_search_row() {
     let r = rt(State::with_fixtures());
-    let pad = crate::theme::metrics::LIST_PAD;
+    let pad = crate::theme::metrics::PAD;
     let [field_x, field_y, field_w, field_h] = r.presented("codes/search-input").unwrap().0;
     let [card_x, card_y, card_w, _] = r
         .presented(&format!("code/{}", fixture_key(0)))
@@ -243,7 +243,7 @@ fn settings_bottom_card_keeps_gap_above_nav() {
     let [_, card_y, _, card_h] = r.presented("settings/card/backup").unwrap().0;
     let gap = body_y + body_h - (card_y + card_h);
     assert!(
-        gap >= 12.0,
+        gap >= crate::ui::BODY_GAP,
         "last card is {gap:.1}pt from the bottom nav; expected visible breathing room"
     );
     let _ = std::fs::remove_dir_all(dir);
@@ -357,7 +357,7 @@ fn layout_slider_steps_and_persists() {
     // setting must not change it.
     assert_eq!(
         search_h,
-        crate::theme::metrics::FIELD_H + 2.0 * crate::theme::metrics::LIST_PAD
+        crate::theme::metrics::FIELD_H + 2.0 * crate::theme::metrics::PAD
     );
     let [_, _, _, nav_h] = r.presented("bottom-nav").unwrap().0;
     assert_eq!(nav_h, bottom_before as f32);

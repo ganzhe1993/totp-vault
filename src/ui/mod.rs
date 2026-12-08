@@ -30,7 +30,6 @@ pub fn section(t: &AppTheme, label: impl Into<String>) -> El {
         .font(MICRO)
         .color(t.faint)
         .w_full()
-        .px(4.0)
         .text_case(TextCase::Uppercase)
 }
 
@@ -93,8 +92,8 @@ where
 }
 
 /// The gap between a page's sections, shared by `body` and `status_body` so their
-/// top spacing stays the same.
-const BODY_GAP: f32 = 12.0;
+/// top spacing stays the same. It matches `metrics::PAD` so a page reads as one grid.
+pub(crate) const BODY_GAP: f32 = 10.0;
 
 fn body_with(key: &str, children: Vec<El>, pad: f32, padding_top: f32, gap: f32) -> El {
     col()
@@ -131,11 +130,16 @@ pub fn body(children: impl IntoIterator<Item = El>) -> El {
     )
 }
 
-/// A page body that uses one inset for every visible gap: the side padding and the space
-/// between its children. It takes no top padding, because a list using it sits under a
-/// fixed header that already carries the gap below itself (the vault list).
-pub fn body_inset(pad: f32, children: impl IntoIterator<Item = El>) -> El {
-    body_with("body", with_bottom_space(children, pad), pad, 0.0, pad)
+/// A page body that starts flush under a fixed header: the header already carries the
+/// gap below itself, so the body must not add a second one (the vault list).
+pub fn body_flush(children: impl IntoIterator<Item = El>) -> El {
+    body_with(
+        "body",
+        with_bottom_space(children, BODY_GAP),
+        metrics::PAD,
+        0.0,
+        BODY_GAP,
+    )
 }
 
 /// The body of a page without a fixed header (Settings). The viewport reaches the top of
@@ -145,7 +149,7 @@ pub fn body_inset(pad: f32, children: impl IntoIterator<Item = El>) -> El {
 pub fn status_body(s: &State, children: impl IntoIterator<Item = El>) -> El {
     let mut children = with_bottom_space(children, BODY_GAP);
     // The first gap is part of the page's breathing room: the spacer only carries the
-    // rest of the inset plus the usual 18 pt, minus the 12 pt gap that follows it.
+    // rest of the inset plus one PAD, minus the section gap that follows it.
     let inset = if s.mobile { s.phone_top_inset() } else { 0.0 };
     children.insert(
         0,

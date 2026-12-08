@@ -108,10 +108,9 @@ pub fn kit(dark: bool) -> Kit {
 }
 
 pub mod metrics {
-    pub const PAD: f32 = 18.0;
-    /// The vault list's own inset: its search row and cards sit one step closer to
-    /// the window edge than the rest of the pages.
-    pub const LIST_PAD: f32 = 10.0;
+    /// The page inset: every screen keeps its content one uniform step from the window
+    /// edge, and the gaps between its sections use the same step.
+    pub const PAD: f32 = 10.0;
     /// A text field's height, so a row that wraps one can size its spacing around it.
     pub const FIELD_H: f32 = 44.0;
     pub const CARD_RADIUS: f32 = 18.0;
