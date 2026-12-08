@@ -28,7 +28,7 @@ pub fn add(s: &State, t: &AppTheme, k: &Kit, editing: bool) -> El {
     let secret_input = TextInput::new(&s.add.secret)
         .placeholder(i18n::t("add.secret"))
         .width(None)
-        .height(44.0)
+        .height(metrics::FIELD_H)
         .on_edit(|s: &mut State| &mut s.add.secret);
     let secret_input = if editing {
         secret_input.disabled(true)

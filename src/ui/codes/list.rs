@@ -22,7 +22,7 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     let mut search = TextInput::new(&s.search)
         .placeholder(i18n::t("codes.search"))
         .width(None)
-        .height(44.0)
+        .height(metrics::FIELD_H)
         .leading_icon(k.glyph.search)
         .on_edit(|s: &mut State| &mut s.search)
         .on_key(|s: &mut State, ev: &KeyEvent, tx: &mut Tx| {
@@ -37,16 +37,15 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     if !s.search.text.is_empty() {
         search = search.trailing(clear);
     }
-    // The title bar is gone: the top of this screen is the search field itself.
-    // Keep a full PAD of breathing room above it instead of letting it hug the window edge.
+    // The title bar is gone: the top of this screen is the search field itself. The
+    // field keeps the list's own inset above and below it, and the row sizes itself
+    // around it so those two spaces stay equal.
     let head = row()
         .key("codes/search-bar")
         .w_full()
-        .h(s.top_bar_h() + metrics::PAD)
-        .px(metrics::PAD)
-        .pt(metrics::PAD)
+        .px(metrics::LIST_PAD)
+        .py(metrics::LIST_PAD)
         .gap(10.0)
-        .center_y()
         .child(
             // The field fills what the scan button leaves; without the wrapper its
             // `width: 100%` would fight the sibling for the row's width.
@@ -99,7 +98,14 @@ pub fn codes(s: &State, t: &AppTheme, k: &Kit, now: i64) -> El {
     for e in visible {
         items.push(card(s, t, k, e, now));
     }
-    ui::screen(s, "codes", t, head, ui::body(items), Some(nav(s, t)))
+    ui::screen(
+        s,
+        "codes",
+        t,
+        head,
+        ui::body_inset(metrics::LIST_PAD, items),
+        Some(nav(s, t)),
+    )
 }
 
 fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {

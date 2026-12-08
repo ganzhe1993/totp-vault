@@ -13,7 +13,7 @@ fn codes_search_field_keeps_top_spacing() {
     let r = rt(State::with_fixtures());
     let [_, y, _, h] = r.presented("codes/search-input").unwrap().0;
     assert!(
-        y >= 12.0,
+        y >= crate::theme::metrics::LIST_PAD,
         "search field sits too close to the top edge: y={y}"
     );
     assert!(y + h < PHONE_H - r.state.bottom_bar_h());
@@ -300,9 +300,11 @@ fn layout_slider_steps_and_persists() {
 
     tap(&mut r, "nav/codes");
     let [_, _, _, search_h] = r.presented("codes/search-bar").unwrap().0;
+    // The search band is the field plus its own inset on both sides; the bottom bar
+    // setting must not change it.
     assert_eq!(
         search_h,
-        crate::prefs::DEFAULT_TOP_BAR_H as f32 + crate::theme::metrics::PAD
+        crate::theme::metrics::FIELD_H + 2.0 * crate::theme::metrics::LIST_PAD
     );
     let [_, _, _, nav_h] = r.presented("bottom-nav").unwrap().0;
     assert_eq!(nav_h, bottom_before as f32);
