@@ -4,8 +4,8 @@ A cross-platform Rune app (Windows, Linux, macOS, iOS, Android): plain Rust view
 checked headlessly. The framework is the sibling Rune checkout `../rune`; **Finding Rune
 answers** below says which file answers what, so nobody explores twice. This file is about **this**
 app.
-`README.md` says what the app does, `ARCHITECTURE.md` maps the modules, `SECURITY.md` is the
-security boundary and the source of the invariants below; keep all three in sync with the code.
+`README.md` says what the app does, `ARCHITECTURE.md` maps the modules; keep both in sync with
+the code.
 
 ## Languages
 

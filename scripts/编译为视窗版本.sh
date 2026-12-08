@@ -13,7 +13,7 @@
 # dist/Windows/totp-vault.exe，不调用 cargo，也不重新复制或打包。
 #
 # 产物：
-#   dist/Windows/totp-vault.exe               双击运行；同目录带 LICENSE、README、SECURITY
+#   dist/Windows/totp-vault.exe               双击运行；同目录带 LICENSE、README
 #   dist/totp-vault-<版本>-windows-<架构>.zip  整个文件夹的压缩包
 #
 # 依赖：Windows 上的 Git Bash 或 MSYS2、Rust 工具链（MSVC 目标）、
@@ -210,7 +210,7 @@ else
     rm -rf "$OUT_DIR"
     mkdir -p "$OUT_DIR"
     cp "$BIN" "$OUT_DIR/${APP}.exe"
-    for f in LICENSE README.md SECURITY.md; do
+    for f in LICENSE README.md; do
         [ -f "$ROOT/$f" ] && cp "$ROOT/$f" "$OUT_DIR/$f"
     done
     # 记下输入与产物指纹：下次源码没变就直接复用这一份。
