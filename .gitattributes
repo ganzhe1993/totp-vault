@@ -1,5 +1,5 @@
-# Keep the whole tree LF so payload bytes, snapshots and the Windows CI
-# checkout hash the same. Binary assets are listed explicitly.
+# Keep the whole tree LF so payload bytes, snapshots and checkout hashes
+# stay the same on every platform. Binary assets are listed explicitly.
 * text=auto eol=lf
 
 # cmd.exe needs CRLF to read a batch file; LF-only .cmd files drift line by line.

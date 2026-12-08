@@ -105,7 +105,7 @@ if [ ! -f "$ANDROID_JAR" ] || [ -z "$AAPT2" ] || [ -z "$D8" ] || [ -z "$ZIPALIGN
   exit 1
 fi
 
-# `adb` is on PATH on CI, under the SDK on a plain install, and adb.exe on Windows.
+# `adb` may be on PATH, under the SDK on a plain install, or adb.exe on Windows.
 ADB="${ADB:-$(command -v adb || true)}"
 if [ -z "$ADB" ]; then
   ADB="$(find_tool "$SDK/platform-tools" adb || true)"
@@ -262,8 +262,8 @@ fi
 "$ZIPALIGN" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 
 # A supplied keystore (ANDROID_KEYSTORE) must keep the same key across builds or an
-# update cannot install over the previous APK. CI restores one from a secret; without
-# it this falls back to a throwaway debug key, which is only good for fresh installs.
+# update cannot install over the previous APK. Set ANDROID_KEYSTORE to use one;
+# without it this falls back to a throwaway debug key, good for fresh installs only.
 KEYSTORE="${ANDROID_KEYSTORE:-$TARGET_DIR/android/debug.keystore}"
 KS_PASS="${ANDROID_KEYSTORE_PASS:-android}"
 KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"

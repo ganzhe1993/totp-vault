@@ -50,7 +50,7 @@ src/gate.rs        gate + Apple biometric bridge (audited `unsafe`, LocalAuthent
 src/camera.rs      camera capture; iOS AVFoundation bridge (audited `unsafe`, objc2)
 android/       AndroidManifest.xml for the cdylib build
 scripts/       launchers, build/install and reset scripts (.sh / .command),
-               plus package_release.py (CI artifacts -> release assets);
+               plus package_release.py (build dirs -> release assets);
                安卓-启动.sh builds + installs the APK (no Gradle)
 ```
 
@@ -447,10 +447,10 @@ do not, plus the evidence that they are true.
 - The relative path is the whole pin and it is not reproducible: `Cargo.lock` records a path
   package without a source, so it cannot tell two checkouts apart. Quote
   `git -C ../rune rev-parse --short HEAD` when recording what a result was tested against.
-- CI clones `https://github.com/anomalyco/rune` (`dev`) into `../rune` before every cargo step —
-  the path does not exist on a runner otherwise. The clone is fresh each run, so the Rune crates
-  recompile every CI run; that is the price of following `dev` instead of a rev. Dependabot can
-  no longer bump Rune (a path dependency); it only updates crates.io and action versions.
+- There is no hosted CI: every build runs from this checkout with the sibling `../rune` in
+  place. A fresh machine clones `https://github.com/anomalyco/rune` (`dev`) into `../rune`
+  first, and that clone recompiles every Rune crate — the price of following `dev` instead of
+  a rev. Nothing bumps Rune but the refresh job: it is a path dependency.
 - The checkout is shared with other apps and fast-forwarded every five hours, so an upstream break
   hits every app at once and none can stay on an older rev.
 - Keep the nine `[patch.crates-io]` entries identical to `../rune/Cargo.toml`'s own

@@ -1,4 +1,4 @@
-# cargo-deny: supply-chain policy. Checked in CI (`supply-chain` job).
+# cargo-deny: supply-chain policy. Run locally with `cargo deny check`.
 # Licenses: permissive allow-list (anything else, incl. copyleft, fails).
 # Sources: crates.io plus the local Rune checkout (a path dependency); no git or other registry.
 [graph]

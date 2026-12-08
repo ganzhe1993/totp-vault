@@ -428,8 +428,8 @@ fn bottom_content_offset_shifts_visible_content() {
 }
 
 /// Pseudo-localisation wraps every English string in `[!! … !!]` (~30% wider). A
-/// layout that clips a German or French translation fails here, in CI, instead of
-/// on someone's phone.
+/// layout that clips a German or French translation fails here instead of on
+/// someone's phone.
 #[test]
 fn pseudo_localised_text_does_not_overflow_its_container() {
     let dir = temp_dir("pseudo-overflow");

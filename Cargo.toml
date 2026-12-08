@@ -57,8 +57,8 @@ zeroize = "1.9.1"
 # `dev`, fast-forwarded every five hours by the refresh-rune.ps1 job in the opencode files dir).
 # `rune`, `rune-kit` and every [patch.crates-io] entry below point into that one tree, so a
 # rebuild picks up whatever HEAD the checkout is on; its `vendor/` holds the patched crates.
-# There is no rev to bump: the relative path is the whole pin, so CI clones Rune into `../rune`
-# before building (see .github/workflows/build.yml).
+# There is no rev to bump: the relative path is the whole pin, so every build needs the
+# checkout at `../rune`.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rune = { path = "../rune/crates/rune", features = ["native-file-dialog"] }
 
