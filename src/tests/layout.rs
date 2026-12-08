@@ -53,6 +53,23 @@ fn codes_list_uses_one_inset_around_the_search_row() {
         pad,
         "the first card follows the field by exactly one inset"
     );
+    let mut cards: Vec<(f32, f32)> = (0..3)
+        .map(|i| {
+            let [_, y, _, h] = r
+                .presented(&format!("code/{}", fixture_key(i)))
+                .expect("a fixture card")
+                .0;
+            (y, h)
+        })
+        .collect();
+    cards.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for pair in cards.windows(2) {
+        assert_eq!(
+            pair[1].0 - (pair[0].0 + pair[0].1),
+            pad,
+            "cards follow each other by the same inset"
+        );
+    }
 }
 
 #[test]

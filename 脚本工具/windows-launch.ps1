@@ -47,6 +47,38 @@ function Show-Usage {
     Write-Host '  脚本工具\视窗-启动.cmd --tree tree.json --scene codes --settle'
 }
 
+# 构建只转发编译进度与错误：Rune 依赖的 warning 有上百行，会把真正要看的两行埋掉。
+# 全部输出同时写进临时日志，失败时从第一条 error 起原样打出来。
+function Invoke-CargoBuild([string[]]$buildArgs) {
+    $log = [System.IO.Path]::GetTempFileName()
+    try {
+        $line = 'cargo build ' + ($buildArgs -join ' ')
+        # 交给 cmd 合并 stdout/stderr：PowerShell 会把原生命令的 stderr 当成错误记录。
+        & cmd.exe /c "$line 2>&1" | Tee-Object -FilePath $log | Where-Object {
+            $_ -match '^\s*(Compiling|Finished)|^error'
+        } | Write-Host
+        $code = $LASTEXITCODE
+
+        if ($code -ne 0) {
+            $all = @(Get-Content -LiteralPath $log)
+            $start = -1
+            for ($i = 0; $i -lt $all.Count; $i++) {
+                if ($all[$i] -match '^error') { $start = $i; break }
+            }
+            if ($start -ge 0) {
+                $all[$start..($all.Count - 1)] | Write-Host
+            }
+            elseif ($all.Count -gt 0) {
+                $all | Select-Object -Last 80 | Write-Host
+            }
+        }
+        return $code
+    }
+    finally {
+        Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    }
+}
+
 # 没有 param 块：$args 拿到的是原样参数，--scene 之类不会被当成 PowerShell 开关。
 $mode = 'run'
 $profileName = 'debug'
@@ -120,13 +152,10 @@ else {
     Stop-RunningApp
 
     Say "构建（$profileName）"
-    if ($profileName -eq 'release') {
-        & cargo build --release
-    }
-    else {
-        & cargo build
-    }
-    if ($LASTEXITCODE -ne 0) {
+    $buildArgs = @()
+    if ($profileName -eq 'release') { $buildArgs = @('--release') }
+    $code = Invoke-CargoBuild $buildArgs
+    if ($code -ne 0) {
         Write-Host ''
         Write-Host '构建失败，先修上面的错误。' -ForegroundColor Red
         Write-Host '若报错是找不到 link.exe 或 Visual Studio：安装 Visual Studio Build Tools 的「使用 C++ 的桌面开发」组件。'

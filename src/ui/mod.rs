@@ -96,7 +96,7 @@ where
 /// top spacing stays the same.
 const BODY_GAP: f32 = 12.0;
 
-fn body_with(key: &str, children: Vec<El>, pad: f32, padding_top: f32) -> El {
+fn body_with(key: &str, children: Vec<El>, pad: f32, padding_top: f32, gap: f32) -> El {
     col()
         .key(key)
         .w_full()
@@ -105,36 +105,37 @@ fn body_with(key: &str, children: Vec<El>, pad: f32, padding_top: f32) -> El {
         .scroll(Default::default())
         // The list's empty space is the tap target that puts a swiped card back.
         .on_background_press(|s: &mut State| s.swipe = None)
-        .gap(BODY_GAP)
+        .gap(gap)
         .padding(pad)
         .pb(0.0)
         .pt(padding_top)
         .children(children)
 }
 
-fn with_bottom_space(children: impl IntoIterator<Item = El>) -> Vec<El> {
+fn with_bottom_space(children: impl IntoIterator<Item = El>, gap: f32) -> Vec<El> {
     // A scroll viewport's bottom padding is not part of its scrollable extent:
     // scrolled to the end, the last card would sit flush against the bottom bar.
     // Put the breathing room in the content instead, where scrolling cannot eat it.
     let mut children: Vec<El> = children.into_iter().collect();
-    children.push(el().key("body/bottom-space").w_full().h(12.0).a11y_hidden());
+    children.push(el().key("body/bottom-space").w_full().h(gap).a11y_hidden());
     children
 }
 
 pub fn body(children: impl IntoIterator<Item = El>) -> El {
     body_with(
         "body",
-        with_bottom_space(children),
+        with_bottom_space(children, BODY_GAP),
         metrics::PAD,
         metrics::PAD,
+        BODY_GAP,
     )
 }
 
-/// A page body with its own side inset and no top padding, for a list that sits closer
-/// to the window edge than the shared PAD and whose fixed header already carries the
-/// gap below itself (the vault list).
+/// A page body that uses one inset for every visible gap: the side padding and the space
+/// between its children. It takes no top padding, because a list using it sits under a
+/// fixed header that already carries the gap below itself (the vault list).
 pub fn body_inset(pad: f32, children: impl IntoIterator<Item = El>) -> El {
-    body_with("body", with_bottom_space(children), pad, 0.0)
+    body_with("body", with_bottom_space(children, pad), pad, 0.0, pad)
 }
 
 /// The body of a page without a fixed header (Settings). The viewport reaches the top of
@@ -142,7 +143,7 @@ pub fn body_inset(pad: f32, children: impl IntoIterator<Item = El>) -> El {
 /// sections under a transparent status band instead of clipping them at a dead strip.
 /// On desktop the inset is zero and the first section lands exactly where `body` puts it.
 pub fn status_body(s: &State, children: impl IntoIterator<Item = El>) -> El {
-    let mut children = with_bottom_space(children);
+    let mut children = with_bottom_space(children, BODY_GAP);
     // The first gap is part of the page's breathing room: the spacer only carries the
     // rest of the inset plus the usual 18 pt, minus the 12 pt gap that follows it.
     let inset = if s.mobile { s.phone_top_inset() } else { 0.0 };
@@ -153,7 +154,7 @@ pub fn status_body(s: &State, children: impl IntoIterator<Item = El>) -> El {
             .h(inset + metrics::PAD - BODY_GAP)
             .a11y_hidden(),
     );
-    let mut body = body_with("settings/body", children, metrics::PAD, 0.0);
+    let mut body = body_with("settings/body", children, metrics::PAD, 0.0, BODY_GAP);
     // There is no fixed header to paint the band on a phone, so a section scrolling up
     // must not run under the clock at full strength. The fade spans exactly the inset the
     // user set (the status-bar band): the page colour at the top edge, clear content
