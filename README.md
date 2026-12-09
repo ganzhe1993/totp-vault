@@ -8,11 +8,11 @@
 
 | 验证码 | 添加账号 | 系统验证 |
 |:---:|:---:|:---:|
-| ![](docs/screenshots/codes.png) | ![](docs/screenshots/add.png) | ![](docs/screenshots/unlock.png) |
+| ![验证码列表](docs/screenshots/codes.png) | ![添加账号](docs/screenshots/add.png) | ![系统验证](docs/screenshots/unlock.png) |
 
 | 云端同步 | 设置 | 关于 |
 |:---:|:---:|:---:|
-| ![](docs/screenshots/cloud-sync.png) | ![](docs/screenshots/settings.png) | ![](docs/screenshots/about.png) |
+| ![云端同步](docs/screenshots/cloud-sync.png) | ![设置](docs/screenshots/settings.png) | ![关于](docs/screenshots/about.png) |
 
 ## 功能
 
