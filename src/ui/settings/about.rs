@@ -103,7 +103,7 @@ fn link_row(t: &AppTheme, key: &str, label: &str, shown: &'static str, url: &'st
         .hover(t.surface_2)
         .press(t.line)
         .motion(motion::SNAPPY)
-        .on_press_tx(move |s: &mut State, tx: &mut rune::Tx| {
+        .on_press(move |s: &mut State, tx: &mut rune::Tx| {
             // The platform opener is the one place this page can fail: a refused or
             // failed launch must say so instead of leaving the press unanswered.
             let refused = tx

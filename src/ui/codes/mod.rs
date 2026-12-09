@@ -44,7 +44,7 @@ where
         .fill(if active { t.brand_soft } else { t.surface_2 })
         .border(1.0, if active { t.brand } else { t.line })
         .hover(t.line)
-        .on_press_tx(on)
+        .on_press(on)
         .child(
             text(label.to_string())
                 .font(LABEL)

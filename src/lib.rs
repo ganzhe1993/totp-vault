@@ -192,12 +192,12 @@ fn app() -> App<State> {
         // min/max width pins ordinary dragging, and the root view re-asserts the width after
         // a window-manager snap/tile that bypasses the hint. The height spans from a usable
         // floor to effectively no cap.
-        .window_options(WindowOptions {
-            resizable: true,
-            min_size: Some((PHONE_W, WINDOW_H_MIN)),
-            max_size: Some((PHONE_W, WINDOW_H_MAX)),
-            ..Default::default()
-        });
+        .window_options(
+            WindowOptions::default()
+                .resizable(true)
+                .min_size((PHONE_W, WINDOW_H_MIN))
+                .max_size((PHONE_W, WINDOW_H_MAX)),
+        );
     // Startup IO belongs in on_ready, which headless snapshots skip. This keeps
     // fixture scenes from ever touching the real vault or its local key store.
     let handle = app.handle();

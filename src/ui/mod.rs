@@ -267,7 +267,7 @@ where
         base.fill(t.brand)
             .hover(lighten(t.brand, t.dark))
             .press_scale(0.985)
-            .on_press_tx(on)
+            .on_press(on)
     } else {
         base.fill(t.surface_2).border(1.0, t.line)
     }
@@ -328,7 +328,7 @@ where
         .hover(t.surface_2)
         .press(t.line)
         .motion(motion::SNAPPY)
-        .on_press_tx(on)
+        .on_press(on)
         .child(content)
 }
 
@@ -371,7 +371,7 @@ where
         .fill(t.danger_soft)
         .hover(t.danger.alpha(0.2))
         .motion(motion::SNAPPY)
-        .on_press_tx(on)
+        .on_press(on)
         .child(text(label).font(LABEL).color(t.danger).truncate())
 }
 
@@ -555,7 +555,7 @@ pub fn toast(t: &AppTheme, message: &str, undo: bool) -> El {
                 .py(metrics::n(2))
                 .radius(10.0)
                 .fill(t.brand)
-                .on_press_tx(|s: &mut State, tx: &mut rune::Tx| {
+                .on_press(|s: &mut State, tx: &mut rune::Tx| {
                     if let Some(id) = s.undo_key.take() {
                         if s.restore(&id) {
                             s.persist_or_report(Some(tx.clock()));

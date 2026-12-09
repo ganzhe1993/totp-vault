@@ -165,7 +165,7 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
         // finger on a card starts a drag in every direction and the page cannot scroll.
         .touch_drag_axis(true)
         .claims_drag_axis(true)
-        .on_press_tx(move |s: &mut State, tx: &mut rune::Tx| {
+        .on_press(move |s: &mut State, tx: &mut rune::Tx| {
             // An open card closes on a tap instead of copying: the swipe is the nearer gesture.
             if s.swipe
                 .as_ref()
@@ -318,7 +318,7 @@ fn card(s: &State, t: &AppTheme, k: &Kit, e: &Entry, now: i64) -> El {
                 .fill(t.danger)
                 .hover(ui::lighten(t.danger, t.dark))
                 .press_scale(0.98)
-                .on_press_tx(move |s: &mut State, tx: &mut rune::Tx| {
+                .on_press(move |s: &mut State, tx: &mut rune::Tx| {
                     s.swipe = None;
                     s.soft_delete(&id_delete, tx.clock());
                     s.persist_or_report(Some(tx.clock()));
@@ -355,7 +355,7 @@ where
         .radius(8.0)
         .center_y()
         .hover(t.surface_2)
-        .on_press_tx(on)
+        .on_press(on)
         .child(text(label.to_string()).font(LABEL).color(t.text).truncate())
 }
 
