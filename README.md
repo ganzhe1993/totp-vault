@@ -2,6 +2,18 @@
 
 离线优先的 TOTP 验证器，用 Rust 编写，界面基于 Rune UI 框架由 GPU 直接渲染，桌面和手机共用一套视图。界面按手机 App 设计：窗口固定 390 点宽，桌面端运行时也保持手机大小（高度可拉伸），不做宽屏重排。密钥只在本机加密保存；可选把自己的 Cloudflare D1 当作同步后端，多台设备共用一个密码库。
 
+## 界面
+
+截图来自 Windows 版（390 点宽的手机布局，深色主题）。
+
+| 验证码 | 添加账号 | 系统验证 |
+|:---:|:---:|:---:|
+| ![](docs/screenshots/codes.png) | ![](docs/screenshots/add.png) | ![](docs/screenshots/unlock.png) |
+
+| 云端同步 | 设置 | 关于 |
+|:---:|:---:|:---:|
+| ![](docs/screenshots/cloud-sync.png) | ![](docs/screenshots/settings.png) | ![](docs/screenshots/about.png) |
+
 ## 功能
 
 - **原生启动**：没有 WebView、JS 引擎和前端资源要加载，Windows 上实测从双击到窗口出现约 0.1 秒（热启动约 0.03 秒），其它平台走同一套原生渲染路径，比 Electron 这类网页前端壳快一个数量级。

@@ -8,6 +8,7 @@ vault.dat.lock
 *.png
 !assets/icons/**/*.png
 !android/res/**/*.png
+!docs/screenshots/**/*.png
 prefs.json
 /snapshots/
 /.screenshots/
