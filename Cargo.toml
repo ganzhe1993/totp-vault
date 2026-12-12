@@ -173,10 +173,6 @@ naga = { path = "../rune/vendor/naga" }
 winit = { path = "../rune/vendor/winit" }
 sctk-adwaita = { path = "../rune/vendor/sctk-adwaita" }
 parley_engine = { path = "../rune/vendor/parley_engine" }
-accesskit_windows = { path = "../rune/vendor/accesskit_windows" }
-accesskit_atspi_common = { path = "../rune/vendor/accesskit_atspi_common" }
-accesskit_unix = { path = "../rune/vendor/accesskit_unix" }
-accesskit_macos = { path = "../rune/vendor/accesskit_macos" }
 
 # 依赖只产出「行号表」级别的调试信息（与 wallet/cms 一致）：
 # rune 等巨型的 rlib 体积大幅缩小，编译和链接更快；

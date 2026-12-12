@@ -463,8 +463,10 @@ do not, plus the evidence that they are true.
   a rev. Nothing bumps Rune but the refresh job: it is a path dependency.
 - The checkout is shared with other apps and fast-forwarded every five hours, so an upstream break
   hits every app at once and none can stay on an older rev.
-- Keep the nine `[patch.crates-io]` entries identical to `../rune/Cargo.toml`'s own
-  `[patch.crates-io]`; Cargo does not inherit a dependency's patches.
+- Keep every `[patch.crates-io]` entry identical to `../rune/Cargo.toml`'s own
+  `[patch.crates-io]`; Cargo does not inherit a dependency's patches. (The AccessKit adapters are
+  now internal path dependencies of `rune`, renamed `rune-accesskit-*`, so they are not patched
+  here.)
 - After the checkout moves run `cargo test` and `rune check`; no "Patch ... was not used"
   warnings.
 - Never hand-edit `Cargo.lock`; a path change updates the Rune entries on the next cargo run.

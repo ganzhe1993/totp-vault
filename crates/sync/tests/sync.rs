@@ -462,6 +462,26 @@ fn tombstone_is_pulled_into_trash_not_main_list() {
     assert!(!local[0].nonce.is_empty(), "90 天内载荷保留以支持恢复");
 }
 
+/// The trash is a restore window, not a privacy scrub: a soft delete keeps the
+/// encrypted payload on the cloud row until the window closes.
+#[test]
+fn a_soft_delete_keeps_the_cloud_payload_for_restore() {
+    let mut local = vec![row("u1", 2_000, "B")];
+    local[0].state = totpvault_sync::STATE_TRASHED;
+    local[0].deleted_at = 2_000;
+    local[0].dirty = true;
+
+    let transport = FakeTransport::new();
+    sync_round(&mut local, &transport, &opts(3_000)).unwrap();
+
+    let cloud = transport.remote_row("u1").unwrap();
+    assert_eq!(cloud.state, totpvault_sync::STATE_TRASHED);
+    assert!(
+        !cloud.nonce.is_empty() && !cloud.ct.is_empty(),
+        "the encrypted payload stays until the 90-day window closes"
+    );
+}
+
 #[test]
 fn stale_local_row_is_suppressed_by_remote_tombstone() {
     let mut cloud_row = row("u1", 2_000, "A");
@@ -517,9 +537,11 @@ fn expired_payload_is_purged_without_bumping_the_hlc() {
     assert_eq!(local[0].nonce, "");
     assert_eq!(local[0].ct, "");
     assert!(!local[0].dirty, "the state change still reaches the cloud");
-    assert_eq!(
-        transport.remote_row("u1").unwrap().state,
-        totpvault_sync::STATE_PURGED
+    let cloud = transport.remote_row("u1").unwrap();
+    assert_eq!(cloud.state, totpvault_sync::STATE_PURGED);
+    assert!(
+        cloud.nonce.is_empty() && cloud.ct.is_empty(),
+        "the cloud payload is cleared, not just the state"
     );
     assert_eq!(
         local[0].hlc,
@@ -821,6 +843,31 @@ fn purged(key: &str, wall: i64, dev: &str) -> Row {
     row.nonce.clear();
     row.ct.clear();
     row
+}
+
+/// A permanent delete must scrub the cloud copy too: the tombstone row stays, the
+/// encrypted name/issuer/secret payload does not.
+#[test]
+fn a_local_purge_replaces_the_cloud_payload_with_an_empty_tombstone() {
+    let transport = FakeTransport::remote_rows(vec![row("u1", 1_000, "A")]);
+    let mut local = vec![purged("u1", 2_000, "B")];
+    local[0].dirty = true;
+    local[0].base_hlc = Some(hlc(500, 0, "B"));
+    local[0].max_seen_hlc = Some(hlc(500, 0, "B"));
+
+    let outcome = sync_round(&mut local, &transport, &opts(3_000)).unwrap();
+    assert_eq!(outcome.pushed, 1);
+    assert_eq!(outcome.conflicts, 0);
+    assert_eq!(local[0].state, totpvault_sync::STATE_PURGED);
+    assert!(local[0].nonce.is_empty() && local[0].ct.is_empty());
+    assert!(!local[0].dirty, "the scrub reached the cloud");
+
+    let cloud = transport.remote_row("u1").unwrap();
+    assert_eq!(cloud.state, totpvault_sync::STATE_PURGED);
+    assert!(
+        cloud.nonce.is_empty() && cloud.ct.is_empty(),
+        "a purge must replace the cloud payload, not just flip the state"
+    );
 }
 
 #[test]
